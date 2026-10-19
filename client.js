@@ -342,7 +342,7 @@
             ? ("待生效：" + MODE_LABEL[pending] + "（下一轮开始时应用）")
             : ("生效中：" + MODE_LABEL[mode]);
           var title = BRAND + " · " + stateLine + "；左键 " + nextOnClick + "；右键切换全部三档" +
-            "（单轮内切换不生效，等下一轮开始；ptc-hygiene 段常驻，不随档位）" + persistHint +
+            "（单轮内切换不生效，等下一轮开始；run_code 纪律段常驻，不随档位）" + persistHint +
             (syncError ? " · 与宿主同步失败：" + syncError : "");
 
           var menu = menuOpen

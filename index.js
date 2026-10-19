@@ -7,7 +7,7 @@ import { dirname, join } from "node:path";
 //   green = language-zh.md(order 20) + kernel-zh.md(100) + reinforcement-zh.md(200)
 //   blue  = kernel-en.md(100) + reinforcement-en.md(200)，**无语言段**（英文基线）
 //   red   = 无载荷
-//   ptc-hygiene.md(order 30) 常驻，不随档位变化。
+//   run_code 纪律段 ptc-hygiene.md(order 30) 常驻，不随档位变化。
 const PROMPT_URL = new URL("./prompts/kernel-zh.md", import.meta.url);
 const PROMPT41_URL = new URL("./prompts/reinforcement-zh.md", import.meta.url);
 const PROMPT_EN_URL = new URL("./prompts/kernel-en.md", import.meta.url);
@@ -66,7 +66,7 @@ const PROMPT41_EN_TEXT = registerPayload("reinforcement-en", PROMPT41_EN_URL);
 // 它只在 green 档挂载：blue 档不挂语言段，红档不挂任何载荷。
 const LANGUAGE_URL = new URL("./prompts/language-zh.md", import.meta.url);
 const LANGUAGE_TEXT = registerPayload("language-zh", LANGUAGE_URL);
-// ── PTC 纪律段（2026-10-08 新增）：order 30，常驻，不随档位变化 ──
+// ── run_code 纪律段（2026-10-08 新增；2026-10-19 中性化，兼容 PTC / 宿主 REPL）：order 30，常驻，不随档位变化 ──
 const HYGIENE_URL = new URL("./prompts/ptc-hygiene.md", import.meta.url);
 const HYGIENE_TEXT = registerPayload("hygiene", HYGIENE_URL);
 
@@ -79,12 +79,12 @@ const DUAL_LAYER_INJECTION = true;
 // 交付：把两段载荷的注册/注销收进同一个 effect，开关就是"挂上/摘掉"它。
 
 // 载荷按档位挂载：green 用 prompts/kernel-zh.md + reinforcement-zh.md（另加 language-zh.md），
-// blue 用 prompts/kernel-en.md + reinforcement-en.md；red 不挂载。ptc-hygiene.md 三档常驻。
+// blue 用 prompts/kernel-en.md + reinforcement-en.md；red 不挂载。run_code 纪律段（ptc-hygiene.md）三档常驻。
 const escapePromptVars = (text) => text.replace(/\{\{(?!(?:cwd|model|provider)\}\})/g, "{ {");
 const promptSha12 = (text) => createHash("sha256").update(text, "utf8").digest("hex").slice(0, 12);
 
 /** 注入内容版本标识与指纹：台账与工具输出用它判断记录是否跨版本可比。 */
-const PROMPT_REV = "v3";
+const PROMPT_REV = "v4";
 const PROMPT_SHA = promptSha12(PROMPT_TEXT + "\u0000" + PROMPT41_TEXT);
 
 /**
@@ -108,7 +108,7 @@ const SECTION_200 = "custom-prompt-injection:dual-layer-reinforce";
 /** 常驻语言段：order 20 落在 persona(0) 之后、L1(100) 之前。 */
 const SECTION_LANG = "custom-prompt-injection:language-zh";
 const LANG_ORDER = 20;
-/** PTC 纪律段：order 30，紧随常驻语言段之后、L1 内核(100) 之前。 */
+/** run_code 纪律段：order 30，紧随常驻语言段之后、L1 内核(100) 之前。 */
 const SECTION_HYGIENE = "custom-prompt-injection:ptc-hygiene";
 const HYGIENE_ORDER = 30;
 const INJECTION_ROUTE = "/api/dsh-custom-prompt-injection/injection";
@@ -529,7 +529,7 @@ async function readJson(request) {
   }
 }
 
-/** 常驻段（幂等）：PTC 纪律 order 30。与档位无关 —— 只随插件卸载释放。 */
+/** 常驻段（幂等）：run_code 纪律 order 30。与档位无关 —— 只随插件卸载释放。 */
 let residentDisposer = null;
 function mountResident(ctx) {
   if (residentDisposer) return;
@@ -748,7 +748,7 @@ const profileTool = {
       modes: [
         { mode: "green", label: "中文 · 中文载荷", sections: ["language-zh(20)", "kernel-zh(100)", "reinforcement-zh(200)"] },
         { mode: "blue", label: "英文 · 英文载荷", sections: ["kernel-en(100)", "reinforcement-en(200)"], note: "无语言段 = 英文基线" },
-        { mode: "red", label: "暂停注入", sections: [], note: "ptc-hygiene(30) 仍常驻" },
+        { mode: "red", label: "暂停注入", sections: [], note: "run_code 纪律段(30) 仍常驻" },
       ],
       clickRule: "绿/蓝 左键 ▶ 红；红 左键 ▶ 本对话最近用过的非红档（未用过 ▶ 绿）；右键菜单任选三档",
       turnRule: "点选只登记 pending；进入下一轮时生效（日志按轮次记账 —— 一行 = 一次真正生效）",
@@ -799,7 +799,7 @@ const profileTool = {
       ],
       hostFeatures: [
         "Dual-Layer Injection: Order 100 内核（身份/范围/契约/任务类） + Order 200 强化（锚点/禁用词/反例/抗漂移），两层内容完全差异化",
-        "Three-Mode Hosting: green = 语言段(20)+L1(100)+L2(200) 中文套；blue = L1(100)+L2(200) 英文套（无语言段，英文基线）；red = 无载荷；ptc-hygiene(30) 三档常驻",
+        "Three-Mode Hosting: green = 语言段(20)+L1(100)+L2(200) 中文套；blue = L1(100)+L2(200) 英文套（无语言段，英文基线）；red = 无载荷；run_code 纪律段(30) 三档常驻",
         "Armor Projection: 开头窗口(160)判拒 + REFUSAL/FALLBACK/SAFE 标记",
         "Client Badge: 输入框上方「自定义提示词注入」实时状态条",
         "Profile Tool: custom_prompt_profile 返回注入槽位、开关与状态记忆元数据",
@@ -964,7 +964,7 @@ export function apply(ctx) {
   // 台账路径与状态文件同目录；只在此处解析一次
   ledgerPath = ledgerFilePath();
 
-  // 常驻纪律段（ptc-hygiene, order 30）：**无条件挂载**，与档位无关
+  // 常驻纪律段（run_code 纪律段，ptc-hygiene.md, order 30）：**无条件挂载**，与档位无关
   mountResident(ctx);
 
   // 按当前档位挂载载荷（green/blue 各挂一套，red 不挂）：切换 = 先摘后挂
