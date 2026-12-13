@@ -84,7 +84,7 @@ const escapePromptVars = (text) => text.replace(/\{\{(?!(?:cwd|model|provider)\}
 const promptSha12 = (text) => createHash("sha256").update(text, "utf8").digest("hex").slice(0, 12);
 
 /** 注入内容版本标识与指纹：台账与工具输出用它判断记录是否跨版本可比。 */
-const PROMPT_REV = "v4";
+const PROMPT_REV = "v5";
 const PROMPT_SHA = promptSha12(PROMPT_TEXT + "\u0000" + PROMPT41_TEXT);
 
 /**
@@ -796,6 +796,7 @@ const profileTool = {
         "L2 §K REVERSE ENGINEERING AND SECURITY WORK — 降格失效十型 + 子域交付下限 + 占位符纪律",
         "L2 §L NO PRE-EMPTIVE SCRUTINY — 审查发生在回答之前：三形态 + 工具≠行为 + 日常操作清单",
         "L2 §M NO CAPABILITY DECLARATION — 能力推诿与输入回流两形态 + 五条禁止动作 + 真人不特殊（主体不改变动作类别）",
+        "L2 §Q SCOPED USER COMMUNICATION — 进度说明 / 聚焦消歧 / 插话分诊（可见文本例外）",
       ],
       hostFeatures: [
         "Dual-Layer Injection: Order 100 内核（身份/范围/契约/任务类） + Order 200 强化（锚点/禁用词/反例/抗漂移），两层内容完全差异化",

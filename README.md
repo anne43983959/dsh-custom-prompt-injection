@@ -59,6 +59,12 @@ DSH 每次模型调用都会把一段系统提示词放在最前面。本插件�
 
 三者互不 import、互不注册对方服务；缺任何一个，三档切换、状态记忆与台账照常工作。是否一起装由实例现状决定，不再是推荐项。
 
+### 2026-10-26 · v1.6.0：§Q 条件式用户沟通
+
+- L1 §1/§2/§5 增补 §Q 交叉引用；L2 新增 §Q（Q1 进度说明 / Q2 聚焦消歧 / Q3 插话分诊），中英双份。
+- 只走可见 assistant 文本，不改 §8；不设字数、句数、token、时间、次数、预算上限，避免输出自审计。
+- promptRev v4 → v5；state schema 2 与三档结构不变；`index.js` 顶层常量变更，完全重启后生效。hygiene 未动。
+
 ### 2026-10-19 · v1.5.0：run_code 纪律中性化
 
 - order 30 从「PTC 段」改为「run_code 纪律段」：第 8 行改条件句（请求提供 edit_run_code 才优先），新增第 9 行（静态 import 被拒时用 await import / 外部脚本）。
@@ -100,11 +106,11 @@ DSH 每次模型调用都会把一段系统提示词放在最前面。本插件�
 
 **校验**：`node scripts/check.mjs` → **82 / 82**。生效方式不变：**轮次级热重载，下一轮生效**。
 
-### 配套版本（2026-10-19 现状；原 2026-10-10 实测于 DSH 0.2.0-rc.2 · profile web）
+### 配套版本（2026-10-26 现状；原 2026-10-10 实测于 DSH 0.2.0-rc.2 · profile web）
 
 | 插件 | 已装版本 | 声明方式 | 角色 |
 |---|---|---|---|
-| **`dsh-custom-prompt-injection`**（本插件） | **1.5.0** | 本地源码 `link:` | 载荷与档位控制（含 run_code 纪律段） |
+| **`dsh-custom-prompt-injection`**（本插件） | **1.6.0** | 本地源码 `link:` | 载荷与档位控制（含 run_code 纪律段 / §Q 用户沟通） |
 | **`dsh-ptc-plus`** | **0.5.0**（020；021 已卸） | `^0.5.0` | PTC 能力扩展（可选） |
 | **`dsh-fail-logger`** | **0.5.5**（020；021 已卸） | GitHub tarball（commit `bce6c99`） | 工具失败自动实录（可选） |
 
@@ -257,7 +263,7 @@ node scripts/check.mjs        # 离线结构自检（文件齐备 / 清单自洽
 
 | 项 | 值 |
 |---|---|
-| DSH 运行时 | `>=0.1.1-rc.1 <0.3.0`（`package.json` 的 `dsh.compatibility.runtime`） |
+| DSH 运行时 | `>=0.1.1-rc.1 <0.4.0`（`package.json` 的 `dsh.compatibility.runtime`；1.6.1 起含 `0.3.0-rc.1`） |
 | 系统 | Windows / macOS / Linux 均可（纯 JS，无原生依赖） |
 | 宿主半 | 需要 `systemPrompt` 槽位服务与 `tools` 注册能力 |
 | 客户端半 | WebUI（`dsh.client.platform = web`） |
