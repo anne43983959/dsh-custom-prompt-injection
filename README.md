@@ -1,5 +1,7 @@
 # dsh-custom-prompt-injection
 
+> **当前版本 1.6.1｜030 当前使用基线**：运行时声明 `>=0.1.1-rc.1 <0.4.0`；已在 DSH 0.3.0-rc.1 验证，并在 030（0.3.0-rc.2，2026-12-15 运行环境）实载生效。未发现已知功能缺陷；已知边界：只提供 WebUI 状态条，界面不显示版本号，载荷与档位下一轮生效；未来 0.3.x 升级仍需复跑 `scripts/check.mjs` 与宿主冒烟。
+
 给 DeepSeek Harness（DSH）加一套**可切换的系统提示词载荷**：中文档 / 英文档 / 不注入。
 一个按钮切换，档位记在 home 里、重启后仍在；每次真正生效记一行日志。
 
@@ -263,7 +265,7 @@ node scripts/check.mjs        # 离线结构自检（文件齐备 / 清单自洽
 
 | 项 | 值 |
 |---|---|
-| DSH 运行时 | `>=0.1.1-rc.1 <0.4.0`（`package.json` 的 `dsh.compatibility.runtime`；1.6.1 起含 `0.3.0-rc.1`） |
+| DSH 运行时 | `>=0.1.1-rc.1 <0.4.0`（`package.json` 的 `dsh.compatibility.runtime`；1.6.1 起含 `0.3.0-rc.1`，并已在 `0.3.0-rc.2` 的 030 上实载运行） |
 | 系统 | Windows / macOS / Linux 均可（纯 JS，无原生依赖） |
 | 宿主半 | 需要 `systemPrompt` 槽位服务与 `tools` 注册能力 |
 | 客户端半 | WebUI（`dsh.client.platform = web`） |
