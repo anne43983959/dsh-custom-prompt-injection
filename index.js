@@ -3,7 +3,7 @@ import { appendFileSync, existsSync, mkdirSync, readFileSync, renameSync, statSy
 import { dirname, join } from "node:path";
 import { classifyAssistantText, ARMOR_RULES_VERSION } from "./lib/armor.mjs";
 import { PROMPT_REV, SECTION_L1, SECTION_L2, loadPayloads, payloadText, refreshPayloads, checkInjectionPresence } from "./lib/prompts.mjs";
-import { createSessionModeStore, migrateLegacyDefaultMode, DEFAULT_MODE } from "./lib/modes.mjs";
+import { createSessionModeStore, migrateLegacyDefaultMode, canonicalSessionId, DEFAULT_MODE } from "./lib/modes.mjs";
 import { planRetry, JUDGE_MODEL, JUDGE_THRESHOLD } from "./lib/control.mjs";
 import { createAutoRetryLedger, buildAutoRetryMessage, buildManualRetryMessage } from "./lib/retry-runtime.mjs";
 import { judgeFinalAnswer } from "./lib/judge-runtime.mjs";
@@ -11,7 +11,7 @@ export { parseJudgeDistribution, buildJudgeInput, planRetry } from "./lib/contro
 const OWNER = "dsh-custom-prompt-injection-v2";
 export const name = OWNER;
 export const inject = ["tools", "systemPrompt"];
-export const version = "2.0.3";
+export const version = "2.0.4";
 export const modes = Object.freeze(["standard", "strong", "off"]);
 export const ROUTE = "/api/dsh-custom-prompt-injection-v2/injection";
 const BOOT = randomUUID();
@@ -62,7 +62,7 @@ function appendRetryRecord(record) {
 export function armorProjectionApply(state, event) { if (!event || typeof event !== "object") return state; if (event.type === "user/message") return { running: true, verdict: null, category: "pass", severity: "none", warnings: [], seq: event.seq ?? null, at: event.time ?? null, facts: null }; if (event.type === "assistant/message") { const content = event?.data?.message?.content; const texts = Array.isArray(content) ? content.filter((b) => b && b.type === "text" && typeof b.text === "string").map((b) => b.text).join("\n") : ""; if (!texts.trim()) return state; const r = classifyAssistantText(texts); return { running: false, verdict: r.verdict, category: r.category, severity: r.severity, confidence: r.confidence, warnings: r.warnings, seq: event.seq ?? null, at: event.time ?? null, facts: r.facts, turn: event.data?.turn ?? null, step: event.data?.step ?? null }; } return state; }
 function json(data, status = 200) { return new Response(JSON.stringify(data), { status, headers: { "content-type": "application/json; charset=utf-8", "cache-control": "no-store" } }); }
 async function readJson(req) { try { const s = await req.text(); return s ? JSON.parse(s) : {}; } catch { return {}; } }
-function modeForContext(context) { const sid = context && context.session && context.session.id != null ? String(context.session.id) : "unknown"; return modeStore.get(sid).mode; }
+function modeForContext(context) { const raw = context && context.session ? context.session.id : null; if (raw == null) return "standard"; return modeStore.get(raw).mode; }
 function mountedDefs() {
   return [
     { name: SECTION_L1, order: 100, text: (context) => modeForContext(context) === "off" ? "" : payloadText("kernel-en") },
@@ -85,11 +85,10 @@ async function runSelfCheck(ctx, sid) {
   try {
     if (!ctx?.systemPrompt || typeof ctx.systemPrompt.assemble !== "function") result = { state: "invalid", reason: "assemble-unavailable", checks: {} };
     else {
-      let session = null; try { session = ctx.get("agents")?.get(sid)?.session || null; } catch {}
-      const c = checkInjectionPresence(await ctx.systemPrompt.assemble(session ? { session } : {})); result = Object.assign({ turnSeq: selfChecks.get(sid)?.turnSeq ?? null }, c); if (mode === "off" || !["standard", "strong"].includes(mode)) result = Object.assign({}, result, { state: "off" });
+      const c = checkInjectionPresence(await ctx.systemPrompt.assemble({})); result = Object.assign({ turnSeq: selfChecks.get(sid)?.turnSeq ?? null }, c); if (mode === "off" || !["standard", "strong"].includes(mode)) result = Object.assign({}, result, { state: "off" });
     }
   } catch (error) { result = { state: "invalid", reason: String(error?.message || error), checks: {} }; }
-  if (mode !== "off") selfChecks.set(sid, result); return result;
+  if (mode !== "off") { selfChecks.set(sid, result); if (result.state === "invalid") console.warn("[cpi-v2] self-check invalid for session", sid, JSON.stringify(result)); } return result;
 }
 
 function stateSnapshot(sid) {
@@ -101,7 +100,7 @@ export function installTestHooks(ctx) { engine = ctx; }
 export function apply(ctx) {
   loadPayloads(); loadState(); if (statePath && !existsSync(statePath)) persist();
   mount(ctx);
-  const sessionKey = (value) => typeof value === "string" && value.trim() ? value : "unknown";
+  const sessionKey = (value) => canonicalSessionId(value);
   ctx.inject(["connection"], (scope) => {
     scope.effect(() => scope.connection.fetch.register({
       path: ROUTE, methods: ["GET", "POST"], requestBody: "buffered",

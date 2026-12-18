@@ -1,5 +1,17 @@
 # Changelog
 
+## 2.0.4 — 2026-12-18
+
+### 修复
+
+- **会话ID规范化**：客户端路由传入的是 `session-<uuid>`，而宿主注入provider与F-05钩子使用裸uuid，导致同一会话被当成两个键，可能表现为选择不生效/强档不重采。新增 `canonicalSessionId()` 去掉一个前导 `session-`；内存键、schema3持久键与旧记录加载均统一规范化。
+- **自检假失效**：`runSelfCheck` 改为只读注册表装配 `ctx.systemPrompt.assemble({})`，不再把实时Session对象传入。provider在无会话的注册表检查中按标准启用载荷返回；实际请求仍按 `context.session.id` 独立读取档位。
+- 修复后UI标准模式应为“生效”，暂停应显示“暂停注入/off”；若仍失效，运行日志会记录 `[cpi-v2] self-check invalid for session` 及缺失锚点明细便于定位。
+
+### 验证
+
+- per-session单测增至7项（含前缀/裸UUID同键、旧带前缀记录归一）；假宿主集成1项；core9、runtime-boundary5、retry6、judge3、client通过；结构检查bad0。
+
 ## 2.0.3 — 2026-12-18
 
 ### 纠正2.0.2的过度删除
