@@ -18,7 +18,7 @@ const DATA_DIR = OWNER;
 const DEFAULTS = { mode: "standard", lastNonOff: "standard" };
 let mode = DEFAULTS.mode; let lastNonOff = DEFAULTS.lastNonOff; let stateRev = 0; let stateError = null; let statePath = null; let ledgerPath = null; let ledgerError = null; let injectionDisposer = null; let selfCheck = null; let engine = null; let lastAutoRetry = null; let lastBridgeInjection = null; let bridgeError = null; let retryLedgerPath = null; let retryLedgerError = null;
 const autoRetry = createAutoRetryLedger();
-const sessionModes = new Map(); const bridgeStates = new Map(); const compactedSessions = new Set(); const seenLedger = new Set(); let manualStatus = { state: "idle" };
+const sessionModes = new Map(); const bridgeStates = new Map(); const seenLedger = new Set(); let manualStatus = { state: "idle" };
 function dataDir() { const home = process.env.DSH_HOME; return home ? join(home, DATA_DIR) : null; }
 function digest(m, rev) { return createHash("sha256").update([OWNER, "v2", m, String(rev)].join("|")).digest("hex"); }
 function loadState() { const dir = dataDir(); if (!dir) return; statePath = join(dir, "state.json"); ledgerPath = join(dir, "flashboard-v2.jsonl"); retryLedgerPath = join(dir, "retry-events.jsonl"); try { const doc = JSON.parse(readFileSync(statePath, "utf8")); if (doc && doc.owner === OWNER && doc.schema === 2 && modes.includes(doc.mode) && doc.digest === digest(doc.mode, doc.revision)) { mode = doc.mode; lastNonOff = modes.includes(doc.lastNonOff) && doc.lastNonOff !== "off" ? doc.lastNonOff : "standard"; stateRev = doc.revision; } } catch {} }
@@ -33,7 +33,7 @@ function unmount(ctx) { if (injectionDisposer) { const d = injectionDisposer; in
 function mount(ctx, m) { unmount(ctx); const defs = mountedDefs(m); if (!defs.length) return; try { injectionDisposer = ctx.effect(() => { const ds = []; for (const def of defs) { try { ds.push(ctx.systemPrompt.section(def)); } catch (error) { console.warn("[cpi-v2] section registration failed:", String(error?.message || error)); } } return () => ds.splice(0).reverse().forEach((d) => { try { d(); } catch {} }); }, "dsh-custom-prompt-injection-v2: sections " + m); } catch (error) { console.warn("[cpi-v2] mount failed:", String(error?.message || error)); } }
 function labelFor(m) { return m === "strong" ? "强力注入" : m === "standard" ? "启用注入" : "暂停注入"; }
 async function runSelfCheck(ctx) { const started = new Date().toISOString(); let result; try { if (!ctx?.systemPrompt || typeof ctx.systemPrompt.assemble !== "function") result = { state: "invalid", reason: "assemble-unavailable", checks: {}, checkedAt: started }; else { const assembly = await ctx.systemPrompt.assemble({}); const c = checkInjectionPresence(assembly); result = Object.assign({ turnSeq: selfCheck?.turnSeq ?? null }, c); if (mode === "off" || !["standard", "strong"].includes(mode)) { result = Object.assign({}, result, { state: "off" }); } } } catch (error) { result = { state: "invalid", reason: String(error?.message || error), checks: {}, checkedAt: started }; } if (mode !== "off") selfCheck = result; return result; }
-function stateSnapshot() { return { ok: true, owner: OWNER, version, promptRev: PROMPT_REV, mode, display: mode, pending: null, label: labelFor(mode), statusLabel: selfCheck?.state === "ok" ? "生效" : selfCheck?.state === "invalid" ? "失效" : "轮次级自检", selfCheck, lastNonOff, sessionModes: Object.fromEntries(sessionModes), persist: { supported: !!statePath, path: statePath, error: stateError }, ledger: { path: ledgerPath, error: ledgerError }, retryLedger: { path: retryLedgerPath, error: retryLedgerError }, judge: Object.assign({ threshold: JUDGE_THRESHOLD }, JUDGE_MODEL), manualStatus, autoRetry: Object.assign(autoRetry.snapshot(), { last: lastAutoRetry }), bridge: { states: Array.from(bridgeStates.entries()).slice(-32).map(([sid, state]) => ({ sid, cycleId: state.cycleId, lastRatio: state.lastRatio, triggered: state.triggered, pending: state.pending })), lastInjection: lastBridgeInjection, error: bridgeError } }; }
+function stateSnapshot() { return { ok: true, owner: OWNER, version, promptRev: PROMPT_REV, mode, display: mode, pending: null, label: labelFor(mode), statusLabel: selfCheck?.state === "ok" ? "生效" : selfCheck?.state === "invalid" ? "失效" : "轮次级自检", selfCheck, lastNonOff, sessionModes: Object.fromEntries(sessionModes), persist: { supported: !!statePath, path: statePath, error: stateError }, ledger: { path: ledgerPath, error: ledgerError }, retryLedger: { path: retryLedgerPath, error: retryLedgerError }, judge: Object.assign({ threshold: JUDGE_THRESHOLD }, JUDGE_MODEL), manualStatus, autoRetry: Object.assign(autoRetry.snapshot(), { last: lastAutoRetry }), bridge: { alertOnly: true, states: Array.from(bridgeStates.entries()).slice(-32).map(([sid, state]) => ({ sid, pending: state.pending })), lastInjection: lastBridgeInjection, error: bridgeError } }; }
 export function installTestHooks(ctx) { engine = ctx; }
 export function apply(ctx) {
   loadPayloads(); loadState(); if (statePath && !existsSync(statePath)) persist();
@@ -111,20 +111,7 @@ export function apply(ctx) {
     }
   }
 
-  // F-02 bridge/alert helpers: the bridge is ordinary plugin-sourced next-turn context, never a system-prefix mutation.
-  function measureContextRatio(agent) {
-    try {
-      const tm = typeof ctx.get === "function" ? ctx.get("tokenMeter") : ctx.tokenMeter;
-      const session = agent && agent.session;
-      if (!tm || typeof tm.measure !== "function" || !session) return null;
-      const measured = tm.measure(session);
-      const total = Number(measured && measured.totalTokens);
-      let window = null;
-      if (typeof tm.contextPressure === "function") { const p = tm.contextPressure(session); if (p && Number.isFinite(p.contextWindow) && p.contextWindow > 0) window = p.contextWindow; }
-      if (!Number.isFinite(total) || !Number.isFinite(window) || window <= 0) return null;
-      return Math.max(0, total / window);
-    } catch (error) { bridgeError = "ratio:" + String(error && error.message || error); return null; }
-  }
+  // F-02 alert-only helpers: deliver the next-turn warning as ordinary plugin-sourced context, never as a system-prefix mutation.
   function maybeScheduleBridge(payload) {
     if (mode !== "strong") return;
     const agent = payload && payload.agent;
@@ -137,11 +124,9 @@ export function apply(ctx) {
     try {
       const rec = autoRetry.evaluation(sid);
       if (!rec || rec.turn !== turn || rec.seq !== lastNodeSeq) return;
-      const ratio = measureContextRatio(agent);
-      const compacted = compactedSessions.delete(sid);
       const warnings = Array.isArray(rec.warnings) ? rec.warnings : [];
       const alert = (rec.severity === "red" || rec.severity === "yellow") && warnings.length > 0;
-      const input = { sid, seq: rec.seq, warnings: alert ? warnings : [], labels: {}, consume: !alert, ...(ratio === null ? {} : { ratio }), ...(compacted ? { compacted: true } : {}) };
+      const input = { sid, seq: rec.seq, warnings: alert ? warnings : [], labels: {}, consume: !alert };
       const previous = bridgeStates.get(sid);
       const next = advanceBridge(previous, input);
       bridgeStates.set(sid, next.state);
@@ -161,9 +146,9 @@ export function apply(ctx) {
       const pending = state.pending;
       const rendered = renderPendingBridge(pending, {});
       if (!rendered) return decision;
-      const message = { id: randomUUID(), role: "user", content: [{ type: "text", text: rendered }], source: { kind: "custom-prompt-injection:bridge", form: "context-bridge", bridgeKind: pending.kind, ...(pending.includeMilestone ? { includeMilestone: true } : {}), ...(pending.warnings ? { warnings: pending.warnings.map((w) => w.id) } : {}) } };
+      const message = { id: randomUUID(), role: "user", content: [{ type: "text", text: rendered }], source: { kind: "custom-prompt-injection:bridge", form: "context-bridge", bridgeKind: "ALERT", warnings: pending.warnings.map((w) => w.id) } };
       bridgeStates.set(sid, Object.assign({}, state, { pending: null }));
-      lastBridgeInjection = { state: "injected", sid, turn: payload && payload.turn, bridgeKind: pending.kind, includeMilestone: !!pending.includeMilestone, alertIds: (pending.warnings || []).map((w) => w.id), at: new Date().toISOString() };
+      lastBridgeInjection = { state: "injected", sid, turn: payload && payload.turn, bridgeKind: "ALERT", alertIds: pending.warnings.map((w) => w.id), at: new Date().toISOString() };
       bridgeError = null;
       return Object.assign({}, decision, { messages: [...decision.messages, message] });
     } catch (error) { bridgeError = "inject:" + String(error && error.message || error); console.warn("[cpi-v2] bridge injection failed:", String(error && error.message || error)); return decision; }
@@ -235,9 +220,6 @@ export function apply(ctx) {
       if (!retried) { try { maybeScheduleBridge(payload); } catch (error) { bridgeError = String(error && error.message || error); } }
     });
   } catch (error) { console.warn("[cpi-v2] auto-resample hook registration skipped:", String(error && error.message || error)); }
-  try {
-    ctx.on("session/event", (session, event) => { if (session && event && typeof event.type === "string" && (event.type === "compaction/end" || event.type === "compaction/prune")) compactedSessions.add(String(session.id || "unknown")); });
-  } catch (error) { console.warn("[cpi-v2] compaction reset hook skipped:", String(error && error.message || error)); }
   try {
     ctx.on("agent/pre-step", async (payload, next) => {
       const decision = await next();

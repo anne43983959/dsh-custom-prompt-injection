@@ -1,7 +1,7 @@
 {
   "name": "dsh-custom-prompt-injection-v2",
-  "version": "2.0.0",
-  "description": "DSH 自定义提示词注入 v2：三档提示词载荷、回复质量检查、上下文提醒、判别式有限重采与 /retry。",
+  "version": "2.0.1",
+  "description": "DSH 自定义提示词注入 v2：三档提示词载荷、回复质量检查、告警与有限重采；已移除55%里程碑方法提醒。",
   "type": "module",
   "main": "./index.js",
   "exports": {
