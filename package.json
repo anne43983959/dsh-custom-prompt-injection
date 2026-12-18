@@ -1,7 +1,7 @@
 {
   "name": "dsh-custom-prompt-injection-v2",
-  "version": "2.0.1",
-  "description": "DSH 自定义提示词注入 v2：三档提示词载荷、回复质量检查、告警与有限重采；已移除55%里程碑方法提醒。",
+  "version": "2.0.2",
+  "description": "DSH 自定义提示词注入 v2：标准/强力静态 L1+L2 载荷、只读回复分类与自检；无自动重采、无告警、无运行时上下文追加。",
   "type": "module",
   "main": "./index.js",
   "exports": {
@@ -23,12 +23,10 @@
   ],
   "scripts": {
     "check": "node scripts/check.mjs",
-    "test": "node tests/core.test.mjs && node tests/client.test.mjs && node tests/retry-runtime.test.mjs && node tests/judge-runtime.test.mjs && node tests/bridge-runtime.test.mjs",
+    "test": "node tests/core.test.mjs && node tests/static-only.test.mjs && node tests/client.test.mjs",
+    "harness": "node --check index.js && node --check client.js",
     "harness:check": "node --check index.js && node --check client.js",
-    "test:client": "node tests/client.test.mjs",
-    "test:retry": "node tests/retry-runtime.test.mjs",
-    "test:judge": "node tests/judge-runtime.test.mjs",
-    "test:bridge": "node tests/bridge-runtime.test.mjs"
+    "test:client": "node tests/client.test.mjs"
   },
   "dsh": {
     "id": "dsh-custom-prompt-injection-v2",

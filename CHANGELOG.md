@@ -1,5 +1,26 @@
 # Changelog
 
+## 2.0.2 — 2026-12-18
+
+### 移除：所有拒答后尾随追加与会话内救答机制
+
+- 自动重采及其预算/台账/判别器：不再监听 `agent/turn-stopping`，不再读取上下文比例或最终文本触发重采，不调用 `deepseek-flash` 判别，不再写入 `retry-events.jsonl`。
+- 遮蔽与续写通知：删除 canonical surface replacement、自动 `auto_resample_notice` 与手动 `manual_resample_notice`；不再调用 `agent.followup` / `agent.inject`。
+- 手动 `/retry`：不再注册命令；旧 HTTP `action:"retry"` 明确返回410 `retry-removed`。
+- 告警：删除 ALERT 调度、`agent/pre-step` 注入、`renderAlertBlock` / `formatAlertLines` 与投影观察重试逻辑。
+- 删除 `lib/control.mjs`、`lib/judge-runtime.mjs`、`lib/retry-runtime.mjs` 及对应测试；新增静态回归，禁止重新引入 turn/pre-step/session-event 监听、surface替换、通知、告警或判别器。
+
+### 保留
+
+- L1/L2 静态载荷不变，PROMPT_REV v6。
+- 三档兼容 UI、状态保存、载荷自检、只读最终文本分类与元数据台账。
+- 强力档保留为兼容名称，当前与标准档执行相同静态注入；不因标签制造额外行为。
+- 历史 `retry-events.jsonl` 不删除，仅停止写入。
+
+### 原因
+
+55%里程碑方法提醒已撤下后，剩余的自动重采通知与告警仍是在拒答后向上下文追加的尾随锚定，希望把同一会话拉回交付。实际运行表明拒答会沿上下文传播，多次重采只重复拒绝并增加污染，审稿判分还可能把“真实限制+下一步”的提前收尾以KEEP保留；下一轮告警也救不回已经偏折的会话。作者裁定：拒答发生后会话基本已废，停止一切尾随追加与报警，插件回归纯静态注入。
+
 ## 2.0.1 — 2026-12-18
 
 ### 移除
