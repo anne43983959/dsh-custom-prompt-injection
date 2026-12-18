@@ -135,7 +135,7 @@ openMenu(button.props);
 tree = render();
 let items = menuItems(tree);
 assert.deepEqual(items.map((item) => item.props["data-mode-item"]), ["strong", "standard", "off"]);
-assert.deepEqual(labels(items), ["强力注入", "标准模式", "暂停注入"]);
+assert.deepEqual(labels(items), ["强力模式", "标准模式", "暂停注入"]);
 assert.ok(labels(items).every((label) => !/生效|失效/.test(label)));
 
 // Right-click switch to strong: button shows dynamic status, green palette.
@@ -144,7 +144,7 @@ await settle();
 tree = render();
 button = badge(tree);
 assert.equal(host.mode, "strong");
-assert.equal(text(button), "强力注入（生效）");
+assert.equal(text(button), "强力模式（生效）");
 assert.equal(button.props.style.borderColor, "rgba(16, 185, 129, 0.45)", "strong mode is green");
 assert.equal(requests.at(-1).body.mode, "strong");
 
@@ -173,14 +173,14 @@ tree = render();
 button = badge(tree);
 assert.equal(host.mode, "strong");
 assert.equal(requests.at(-1).body.mode, "strong");
-assert.equal(text(button), "强力注入（生效）");
+assert.equal(text(button), "强力模式（生效）");
 
 // A failed self-check changes only the dynamic button text/color, never the menu labels.
 host.selfCheckState = "invalid";
 openMenu(button.props);
 tree = render();
 items = menuItems(tree);
-assert.deepEqual(labels(items), ["强力注入", "标准模式", "暂停注入"]);
+assert.deepEqual(labels(items), ["强力模式", "标准模式", "暂停注入"]);
 items[1].props.onClick(); // choose standard
 await settle();
 tree = render();
@@ -191,7 +191,7 @@ assert.equal(button.props.style.color, "#f87171");
 assert.equal(button.props.style.borderColor, "rgba(59, 130, 246, 0.5)");
 openMenu(button.props);
 tree = render();
-assert.deepEqual(labels(menuItems(tree)), ["强力注入", "标准模式", "暂停注入"]);
+assert.deepEqual(labels(menuItems(tree)), ["强力模式", "标准模式", "暂停注入"]);
 assert.ok(labels(menuItems(tree)).every((label) => !/生效|失效/.test(label)));
 
 console.log("client tests passed: menu order, static labels, dynamic status, colors, left-click on/off, no in-flight width jump");

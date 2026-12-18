@@ -11,7 +11,7 @@ export { parseJudgeDistribution, buildJudgeInput, planRetry } from "./lib/contro
 const OWNER = "dsh-custom-prompt-injection-v2";
 export const name = OWNER;
 export const inject = ["tools", "systemPrompt"];
-export const version = "2.0.4";
+export const version = "2.0.5";
 export const modes = Object.freeze(["standard", "strong", "off"]);
 export const ROUTE = "/api/dsh-custom-prompt-injection-v2/injection";
 const BOOT = randomUUID();
@@ -78,7 +78,7 @@ function mount(ctx) {
     }, "dsh-custom-prompt-injection-v2: session-aware sections");
   } catch (error) { console.warn("[cpi-v2] mount failed:", String(error?.message || error)); }
 }
-function labelFor(m) { return m === "strong" ? "强力注入" : m === "standard" ? "标准模式" : "暂停注入"; }
+function labelFor(m) { return m === "strong" ? "强力模式" : m === "standard" ? "标准模式" : "暂停注入"; }
 
 async function runSelfCheck(ctx, sid) {
   let result; const mode = modeStore.get(sid).mode;

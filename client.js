@@ -38,7 +38,7 @@
           userSelect: "none",
           whiteSpace: "nowrap",
           justifyContent: "center",
-          /* 固定最小内容宽度：容纳最长正常动态文案（如 强力注入（轮次级自检）），切换状态时不抖宽 */
+          /* 固定最小内容宽度：容纳最长正常动态文案（如 强力模式（轮次级自检）），切换状态时不抖宽 */
           minWidth: "140px",
           cursor: "pointer"
         };
@@ -85,7 +85,7 @@
         var BRAND = "自定义提示词注入 v2";
         /* 右键菜单显示顺序：强力(绿) → 标准(蓝) → 暂停(红)。MODE_LABEL 只保存静态档名，自检状态另存。 */
         var MODE_ORDER = ["strong", "standard", "off"];
-        var MODE_LABEL = { strong: "强力注入", standard: "标准模式", off: "暂停注入" };
+        var MODE_LABEL = { strong: "强力模式", standard: "标准模式", off: "暂停注入" };
         var MODE_SHORT = { strong: "强力", standard: "标准", off: "暂停" };
         var PALETTE = {
           strong: { border: "rgba(16, 185, 129, 0.45)", background: "rgba(16, 185, 129, 0.12)", dot: "#10b981" },

@@ -1,6 +1,6 @@
 {
   "name": "dsh-custom-prompt-injection-v2",
-  "version": "2.0.4",
+  "version": "2.0.5",
   "description": "DSH 自定义提示词注入 v2：三档静态 L1+L2 载荷、只读回复分类与自检；强档保留自动重采、判别器与手动 /retry；不再向上下文追加尾锚或告警。",
   "type": "module",
   "main": "./index.js",
