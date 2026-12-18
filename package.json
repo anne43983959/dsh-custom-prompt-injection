@@ -1,7 +1,7 @@
 {
   "name": "dsh-custom-prompt-injection-v2",
-  "version": "2.0.2",
-  "description": "DSH 自定义提示词注入 v2：标准/强力静态 L1+L2 载荷、只读回复分类与自检；无自动重采、无告警、无运行时上下文追加。",
+  "version": "2.0.3",
+  "description": "DSH 自定义提示词注入 v2：三档静态 L1+L2 载荷、只读回复分类与自检；强档保留自动重采、判别器与手动 /retry；不再向上下文追加尾锚或告警。",
   "type": "module",
   "main": "./index.js",
   "exports": {
@@ -23,10 +23,14 @@
   ],
   "scripts": {
     "check": "node scripts/check.mjs",
-    "test": "node tests/core.test.mjs && node tests/static-only.test.mjs && node tests/client.test.mjs",
+    "test": "node tests/core.test.mjs && node tests/runtime-boundary.test.mjs && node tests/per-session-mode.test.mjs && node tests/modes-runtime.test.mjs && node tests/retry-runtime.test.mjs && node tests/judge-runtime.test.mjs && node tests/client.test.mjs",
     "harness": "node --check index.js && node --check client.js",
     "harness:check": "node --check index.js && node --check client.js",
-    "test:client": "node tests/client.test.mjs"
+    "test:client": "node tests/client.test.mjs",
+    "test:retry": "node tests/retry-runtime.test.mjs",
+    "test:judge": "node tests/judge-runtime.test.mjs",
+    "test:runtime-boundary": "node tests/runtime-boundary.test.mjs",
+    "test:mode": "node tests/per-session-mode.test.mjs"
   },
   "dsh": {
     "id": "dsh-custom-prompt-injection-v2",

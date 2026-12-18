@@ -83,10 +83,10 @@
         /* 三档状态：standard 中文套 / strong 英文套 / off 无载荷 */
         var INJECTION_URL = "/api/dsh-custom-prompt-injection-v2/injection";
         var BRAND = "自定义提示词注入 v2";
-        /* 右键菜单显示顺序：强力(绿) → 启用(蓝) → 暂停(红)。MODE_LABEL 只保存静态档名，自检状态另存。 */
+        /* 右键菜单显示顺序：强力(绿) → 标准(蓝) → 暂停(红)。MODE_LABEL 只保存静态档名，自检状态另存。 */
         var MODE_ORDER = ["strong", "standard", "off"];
-        var MODE_LABEL = { strong: "强力注入", standard: "启用注入", off: "暂停注入" };
-        var MODE_SHORT = { strong: "强力", standard: "启用", off: "暂停" };
+        var MODE_LABEL = { strong: "强力注入", standard: "标准模式", off: "暂停注入" };
+        var MODE_SHORT = { strong: "强力", standard: "标准", off: "暂停" };
         var PALETTE = {
           strong: { border: "rgba(16, 185, 129, 0.45)", background: "rgba(16, 185, 129, 0.12)", dot: "#10b981" },
           standard: { border: "rgba(59, 130, 246, 0.5)", background: "rgba(59, 130, 246, 0.14)", dot: "#3b82f6" },
@@ -256,7 +256,7 @@
             setTick(Date.now());
           }
 
-          // 左键：强力(绿)/启用(蓝) ▶ 暂停(红)；暂停 ▶ 本对话最近用过的非停用档，缺省按宿主 lastNonOff/标准档。
+          // 左键：强力(绿)/标准(蓝) ▶ 暂停(红)；暂停 ▶ 本对话最近用过的非停用档，缺省按宿主 lastNonOff/标准档。
           // 前端发送显式目标档（与右键同一宿主协议）；旧 toggle:true 不在 v2 路由契约中。
           function nextNonOff() {
             return (sessionBack === "strong" || sessionBack === "standard") ? sessionBack : "standard";
