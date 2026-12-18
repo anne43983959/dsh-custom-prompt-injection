@@ -1,8 +1,8 @@
 (() => {
   try {
-    /* 自定义提示词注入 (dsh-custom-prompt-injection) client half — 三档状态条 */
+    /* 自定义提示词注入 (dsh-custom-prompt-injection-v2) client half — 三档状态条 */
     window.__ModuleLoader__.load({
-      id: "dsh-custom-prompt-injection",
+      id: "dsh-custom-prompt-injection-v2",
       factory: (require) => {
         var module = { exports: {} };
         var exports = module.exports;
@@ -37,6 +37,9 @@
           fontFamily: "inherit",
           userSelect: "none",
           whiteSpace: "nowrap",
+          justifyContent: "center",
+          /* 固定最小内容宽度：容纳最长正常动态文案（如 强力注入（轮次级自检）），切换状态时不抖宽 */
+          minWidth: "140px",
           cursor: "pointer"
         };
         var DOT_STYLE = {
@@ -77,24 +80,23 @@
         };
         var FLASH_MS = 2500;
 
-        /* 三档状态：green 中文套 / blue 英文套 / red 无载荷 */
-        var INJECTION_URL = "/api/dsh-custom-prompt-injection/injection";
-        var BRAND = "自定义提示词注入";
-        var MODE_ORDER = ["green", "blue", "red"];
-        var MODE_LABEL = { green: "启用注入（中文）", blue: "启用注入（英文）", red: "暂停注入" };
-        var MODE_SHORT = { green: "中文", blue: "英文", red: "暂停" };
-        /* 点选后、下一轮生效前，在主文案后追加这一段；切回生效档即消失 */
-        var PENDING_SUFFIX = " · 状态已发生变化";
+        /* 三档状态：standard 中文套 / strong 英文套 / off 无载荷 */
+        var INJECTION_URL = "/api/dsh-custom-prompt-injection-v2/injection";
+        var BRAND = "自定义提示词注入 v2";
+        /* 右键菜单显示顺序：强力(绿) → 启用(蓝) → 暂停(红)。MODE_LABEL 只保存静态档名，自检状态另存。 */
+        var MODE_ORDER = ["strong", "standard", "off"];
+        var MODE_LABEL = { strong: "强力注入", standard: "启用注入", off: "暂停注入" };
+        var MODE_SHORT = { strong: "强力", standard: "启用", off: "暂停" };
         var PALETTE = {
-          green: { border: "rgba(16, 185, 129, 0.45)", background: "rgba(16, 185, 129, 0.12)", dot: "#10b981" },
-          blue: { border: "rgba(59, 130, 246, 0.5)", background: "rgba(59, 130, 246, 0.14)", dot: "#3b82f6" },
-          red: { border: "rgba(239, 68, 68, 0.5)", background: "rgba(239, 68, 68, 0.12)", dot: "#ef4444" }
+          strong: { border: "rgba(16, 185, 129, 0.45)", background: "rgba(16, 185, 129, 0.12)", dot: "#10b981" },
+          standard: { border: "rgba(59, 130, 246, 0.5)", background: "rgba(59, 130, 246, 0.14)", dot: "#3b82f6" },
+          off: { border: "rgba(239, 68, 68, 0.5)", background: "rgba(239, 68, 68, 0.12)", dot: "#ef4444" }
         };
         /* 点的中性色：尚无判定时使用 —— 它不表示档位 */
         var DOT_IDLE = "#9ca3af";
 
         // 只读文本再解析：宿主不可达时给出可读原因，不静默
-        function postInjection(payload) {
+        function postInjection(payload, sessionId) {
           return fetch(INJECTION_URL, {
             method: "POST",
             headers: { "content-type": "application/json" },
@@ -107,14 +109,16 @@
               var body = null;
               try { body = out.text ? JSON.parse(out.text) : null; } catch (error) { body = null; }
               if (out.ok && body && typeof body.mode === "string") {
+                var selfCheckState = body.selfCheck && typeof body.selfCheck.state === "string" ? body.selfCheck.state : null;
+                var sessionRecord = sessionId && body.sessionModes ? body.sessionModes[sessionId] : null;
                 return {
                   ok: true,
                   mode: body.mode,
                   pending: body.pending || null,
                   display: body.display || body.mode,
-                  lastNonRed: body.lastNonRed || null,
-                  sessionLastNonRed: body.sessionLastNonRed || null,
-                  sessions: body.sessions,
+                  lastNonOff: body.lastNonOff || null,
+                  sessionLastNonOff: (sessionRecord && sessionRecord.lastNonOff) || body.lastNonOff || null,
+                  selfCheckState: selfCheckState,
                   persist: body.persist || null
                 };
               }
@@ -146,15 +150,18 @@
           }
 
           // 档位状态：宿主为准。挂载时同步一次，操作时先乐观切换再以宿主返回值校正
-          var modePair = react.useState("blue");
+          var modePair = react.useState("standard");
           var mode = modePair[0];
           var setMode = modePair[1];
           var pendingPair = react.useState(null); // 待生效档：点选后等下一轮生效
           var pending = pendingPair[0];
           var setPending = pendingPair[1];
-          var backPair = react.useState(null); // 本对话最近用过的非红档
+          var backPair = react.useState(null); // 本对话最近用过的非停用档
           var sessionBack = backPair[0];
           var setSessionBack = backPair[1];
+          var selfCheckPair = react.useState(null); // 仅驱动按钮动态文字，不进入静态菜单
+          var selfCheckState = selfCheckPair[0];
+          var setSelfCheckState = selfCheckPair[1];
           var busyPair = react.useState(false);
           var busy = busyPair[0];
           var setBusy = busyPair[1];
@@ -185,12 +192,13 @@
           react.useEffect(function () {
             var alive = true;
             // 启动时与宿主同步一次：档位 + 本会话记忆 + 状态文件快照
-            postInjection(sessionId ? { sessionId: sessionId } : {}).then(function (out) {
+            postInjection(sessionId ? { sessionId: sessionId } : {}, sessionId).then(function (out) {
               if (!alive) return;
               if (out.ok) {
                 setMode(out.mode);
                 setPending(out.pending || null);
-                setSessionBack(out.sessionLastNonRed || null);
+                setSessionBack(out.sessionLastNonOff || null);
+                setSelfCheckState(out.selfCheckState);
                 setPersistFile(out.persist);
                 setSyncError(null);
               } else {
@@ -214,11 +222,12 @@
             }
             // 每轮开始/结束时静默同步一次：pending 是否已在下一轮真正生效，由宿主说了算
             var alive = true;
-            postInjection(sessionId ? { sessionId: sessionId } : {}).then(function (out) {
+            postInjection(sessionId ? { sessionId: sessionId } : {}, sessionId).then(function (out) {
               if (!alive || !out.ok) return;
               setMode(out.mode);
               setPending(out.pending || null);
-              setSessionBack(out.sessionLastNonRed || null);
+              setSessionBack(out.sessionLastNonOff || null);
+              setSelfCheckState(out.selfCheckState);
             });
             return function () { alive = false; };
           }, [armorSeq, armorRunning]);
@@ -239,24 +248,27 @@
           function accept(out) {
             setMode(out.mode);
             setPending(out.pending || null);
-            setSessionBack(out.sessionLastNonRed || null);
+            setSessionBack(out.sessionLastNonOff || null);
+            setSelfCheckState(out.selfCheckState);
             setPersistFile(out.persist);
             setSyncError(null);
             setSwitched({ to: out.pending || out.mode, until: Date.now() + FLASH_MS });
             setTick(Date.now());
           }
 
-          // 左键：显示档为绿/蓝 ▶ 红；显示档为红 ▶ 本对话最近用过的非红档（未用过 ▶ 绿）
-          // 注意：判据必须是**显示档**（pending 优先），而不是生效档 ——
-          // 否则"已挂 pending 时点回生效档"会被当成同档而静默吞掉。
+          // 左键：强力(绿)/启用(蓝) ▶ 暂停(红)；暂停 ▶ 本对话最近用过的非停用档，缺省按宿主 lastNonOff/标准档。
+          // 前端发送显式目标档（与右键同一宿主协议）；旧 toggle:true 不在 v2 路由契约中。
+          function nextNonOff() {
+            return (sessionBack === "strong" || sessionBack === "standard") ? sessionBack : "standard";
+          }
           function onClick() {
             if (busy) return;
             var shownNow = pending || mode;
-            var target = shownNow === "red" ? (sessionBack === "blue" || sessionBack === "green" ? sessionBack : "blue") : "red";
+            var target = shownNow === "off" ? nextNonOff() : "off";
             if (target === shownNow) return;
             setBusy(true);
             setPending(target === mode ? null : target); // 目标等于生效档 = 取消 pending
-            postInjection({ toggle: true, sessionId: sessionId }).then(function (out) {
+            postInjection({ mode: target, sessionId: sessionId }).then(function (out) {
               setBusy(false);
               if (out.ok) accept(out);
               else { setPending(pending); setSyncError(out.error); }
@@ -271,7 +283,7 @@
             if (target === shownNow) return;
             setBusy(true);
             setPending(target === mode ? null : target);
-            postInjection({ mode: target, sessionId: sessionId, action: "context" }).then(function (out) {
+            postInjection({ mode: target, sessionId: sessionId }).then(function (out) {
               setBusy(false);
               if (out.ok) accept(out);
               else { setPending(pending); setSyncError(out.error); }
@@ -296,18 +308,24 @@
           //   文字前的点  = 【最近一次回复的判定】，与档位无关：
           //                 通过=绿 / 越界=红 / 尚无判定=中性灰；运行中在该颜色上呼吸。
           // 显示档：pending 优先（用户点选后立刻看到目标档 + 「状态已发生变化」），生效后两者归一
+          function buttonLabel(which, checkState) {
+            var base = MODE_LABEL[which] || MODE_LABEL.standard;
+            if (which === "off") return base;
+            var status = checkState === "ok" ? "生效" : (checkState === "invalid" ? "失效" : "轮次级自检");
+            return base + "（" + status + "）";
+          }
           var shown = pending || mode;
-          var pendingHint = pending && pending !== mode ? PENDING_SUFFIX : "";
-          var palette = PALETTE[shown] || PALETTE.green;
-          var text = (MODE_LABEL[shown] || MODE_LABEL.green) + pendingHint;
+          var palette = PALETTE[shown] || PALETTE.standard;
+          var text = buttonLabel(shown, selfCheckState);
           var verdict = lastVerdictRef.current;
-          var dotColor = verdict === "pass" ? PALETTE.green.dot : (verdict ? PALETTE.red.dot : DOT_IDLE);
+          var dotColor = verdict === "pass" ? PALETTE.strong.dot : (verdict ? PALETTE.off.dot : DOT_IDLE);
           var dotStyle = Object.assign({}, DOT_STYLE, { background: dotColor });
           var badgeStyle = Object.assign({}, BADGE_STYLE, {
             borderColor: palette.border,
             background: palette.background,
             cursor: busy ? "default" : "pointer",
-            opacity: busy ? 0.6 : 1
+            opacity: busy ? 0.6 : 1,
+            color: !running && shown !== "off" && selfCheckState === "invalid" ? "#f87171" : "inherit"
           });
 
           if (running) {
@@ -322,7 +340,7 @@
               badgeStyle.animation = "dshArmorFlash 1.6s ease";
             }
           } else if (showSwitch) {
-            text = (MODE_LABEL[shown] || MODE_LABEL.green) + pendingHint;
+            text = buttonLabel(shown, selfCheckState);
           }
 
           // 状态记忆的只读提示：异常（文件被外部改写/写不进去/不落盘）才出现，正常时标题保持干净
@@ -335,8 +353,8 @@
           var persistMode = !persistFile
             ? "unknown"
             : (persistFile.tampered ? "tampered" : (persistFile.supported ? "file" : "memory"));
-          var nextOnClick = shown === "red"
-            ? ("▶ " + (MODE_SHORT[(sessionBack === "blue" || sessionBack === "green") ? sessionBack : "blue"]))
+          var nextOnClick = shown === "off"
+            ? ("▶ " + MODE_SHORT[nextNonOff()])
             : "▶ 暂停注入";
           var stateLine = pending && pending !== mode
             ? ("待生效：" + MODE_LABEL[pending] + "（下一轮开始时应用）")
@@ -405,13 +423,13 @@
           );
         }
 
-        exports.name = "dsh-custom-prompt-injection";
+        exports.name = "dsh-custom-prompt-injection-v2";
         exports.inject = inject;
         exports.apply = apply;
         return module.exports;
       }
     });
   } catch (err) {
-    console.warn('[AI Client Sandbox] dsh-custom-prompt-injection runtime error:', err);
+    console.warn('[AI Client Sandbox] dsh-custom-prompt-injection-v2 runtime error:', err);
   }
 })();

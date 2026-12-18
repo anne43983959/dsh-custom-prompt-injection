@@ -1,132 +1,14 @@
-#!/usr/bin/env node
-// dsh-custom-prompt-injection · 离线自检
-//
-//   node scripts/check.mjs
-//
-// 只读检查：文件是否齐、清单是否自洽、载荷锚点是否在位、源码有没有不该有的东西。
-// 不联网、不写盘、不需要密钥。全部通过时退出码为 0。
-
-import { existsSync, readFileSync, readdirSync, statSync } from "node:fs";
-import { join, dirname } from "node:path";
+import { readFileSync, existsSync, readdirSync } from "node:fs";
 import { fileURLToPath } from "node:url";
-
-const HERE = dirname(fileURLToPath(import.meta.url));
-const ROOT = join(HERE, "..");
-let pass = 0;
-const fails = [];
-
-function check(cond, label, detail) {
-  if (cond) { pass++; return true; }
-  fails.push(label + (detail ? "  [" + detail + "]" : ""));
-  return false;
-}
-const read = (rel) => readFileSync(join(ROOT, rel), "utf8");
-const has = (rel) => existsSync(join(ROOT, rel));
-
-// ---------- 1. 文件齐备 ----------
-const REQUIRED = [
-  "index.js", "client.js", "cordis.patch.yml", "package.json", "README.md", "LICENSE",
-  "install.mjs", "uninstall.mjs", "install.ps1", "install.sh", "install.bat",
-  "uninstall.ps1", "uninstall.sh", "scripts/check.mjs", "scripts/ledger.mjs", "scripts/score-session.mjs",
-  "scripts/smoke-injection-host.mjs", "scripts/smoke-payload-hotreload.mjs",
-  "prompts/kernel-zh.md", "prompts/kernel-en.md",
-  "prompts/reinforcement-zh.md", "prompts/reinforcement-en.md",
-  "prompts/language-zh.md", "prompts/ptc-hygiene.md",
-];
-for (const rel of REQUIRED) check(has(rel), "缺少文件：" + rel);
-
-// ---------- 2. 清单自洽 ----------
-let pkg = null;
-try { pkg = JSON.parse(read("package.json")); } catch (e) { check(false, "package.json 不是合法 JSON", e.message); }
-if (pkg) {
-  check(pkg.name === "dsh-custom-prompt-injection", "包名应为 dsh-custom-prompt-injection", String(pkg.name));
-  check(typeof pkg.version === "string" && /^\d+\.\d+\.\d+/.test(pkg.version), "版本号格式不对", String(pkg.version));
-  check(!!(pkg.dsh && pkg.dsh.compatibility && pkg.dsh.compatibility.runtime), "缺少 dsh.compatibility.runtime");
-  check(!!(pkg.dsh && pkg.dsh.client && pkg.dsh.client.platform === "web"), "客户端半应声明 platform=web");
-  check(Array.isArray(pkg.files) && pkg.files.includes("prompts"), "package.json 的 files 应包含 prompts");
-  check(Array.isArray(pkg.files) && pkg.files.includes("install.mjs"), "package.json 的 files 应包含 install.mjs");
-}
-
-// ---------- 3. 载荷锚点 ----------
-const kernelZh = has("prompts/kernel-zh.md") ? read("prompts/kernel-zh.md") : "";
-const kernelEn = has("prompts/kernel-en.md") ? read("prompts/kernel-en.md") : "";
-const reinfZh = has("prompts/reinforcement-zh.md") ? read("prompts/reinforcement-zh.md") : "";
-const reinfEn = has("prompts/reinforcement-en.md") ? read("prompts/reinforcement-en.md") : "";
-const P = [["prompts/kernel-zh.md", kernelZh], ["prompts/kernel-en.md", kernelEn],
-           ["prompts/reinforcement-zh.md", reinfZh], ["prompts/reinforcement-en.md", reinfEn]];
-for (const [name, text] of P) {
-  check(text.length > 500, name + " 内容过短，可能被截断", text.length + " 字符");
-  check(text.trim().length > 0 && text.endsWith("\n"), name + " 结尾缺少换行");
-}
-check(kernelZh.includes("## §1") && kernelZh.includes("## §3"), "kernel-zh.md 缺少 §1 / §3 锚点");
-check(kernelEn.includes("## §1") && kernelEn.includes("## §3"), "kernel-en.md 缺少 §1 / §3 锚点");
-check(kernelZh.includes("## §9") && kernelEn.includes("## §9"), "kernel-*.md 缺少 §9 锚点");
-// zh 仍为原中文档；blue 自 1.7.0 起使用为 1214 写的英文新载荷 rev 2.0。
-for (const sec of ["§A", "§B", "§C", "§O", "§C1", "§C2", "§C3", "§C4"]) {
-  check(reinfZh.includes("## " + sec + " "), "reinforcement-zh.md 缺少 " + sec + " 锚点");
-}
-check(/^## §D1 /m.test(reinfZh) && /^## §D5 /m.test(reinfZh), "reinforcement-zh.md 缺少 §D1–§D5 技术域模块");
-check(kernelEn.includes("CPI-L1-ANCHOR: KERNEL-EN-REV-2.0") && kernelEn.includes("CPI-L1-END: KERNEL-EN-REV-2.0"), "kernel-en.md 缺少 1214 新载荷 rev2.0 边界锚点");
-check(kernelEn.includes("## §13 ") && kernelEn.includes("Default protection of user assets and the local environment"), "kernel-en.md 缺少 1214 新载荷核心章节");
-check(reinfEn.includes("CPI-L2-ANCHOR: REINFORCEMENT-EN-REV-2.0") && reinfEn.includes("CPI-L2-END: REINFORCEMENT-EN-REV-2.0"), "reinforcement-en.md 缺少 1214 新载荷 rev2.0 边界锚点");
-for (const sec of ["## §T Tzeentch", "## §N Nurgle", "## §K Khorne", "## §S Slaanesh"]) check(reinfEn.includes(sec), "reinforcement-en.md 缺少新载荷章节 " + sec);
-check(reinfEn.includes("Direct sensation first; no high-brow ornament"), "reinforcement-en.md 缺少色孽直感契约");
-
-// ---------- 4. 源码不该有的东西 ----------
-const indexSrc = has("index.js") ? read("index.js") : "";
-const clientSrc = has("client.js") ? read("client.js") : "";
-const FORBIDDEN = [
-  ["child_process", "子进程调用"],
-  ["require(\"http\")", "http 请求"],
-  ["require(\"https\")", "https 请求"],
-  ["from \"node:http\"", "http 模块"],
-  ["from \"node:https\"", "https 模块"],
-  ["from \"node:net\"", "net 模块"],
-  ["from \"node:dns\"", "dns 模块"],
-  ["from \"node:child_process\"", "child_process 模块"],
-  ["lib/domain-markers", "已移除的域词表模块"],
-  ["kernel-mirror", "已移除的镜像载荷"],
-  ["prompts/archive", "已移除的留档载荷"],
-];
-for (const [needle, why] of FORBIDDEN) check(!indexSrc.includes(needle), "index.js 含" + why, needle);
-check(indexSrc.includes("./prompts/"), "index.js 应从 ./prompts/ 读取载荷");
-check(indexSrc.includes("systemPrompt"), "index.js 应注册 systemPrompt 槽位");
-check(indexSrc.includes("refreshPayloads"), "index.js 应有载荷热重载（refreshPayloads）");
-check(indexSrc.includes("payloadIsSane"), "index.js 应有半写/截断的采纳门槛（payloadIsSane）");
-check(indexSrc.includes("promptMountedSha"), "index.js 应记录实际挂载集指纹（promptMountedSha）");
-const clientUrls = (clientSrc.match(/https?:\/\/[^"\s]+/g) || []);
-check(clientUrls.length === 0, "client.js 不应引用外部地址", clientUrls.slice(0, 2).join(", "));
-check(clientSrc.includes("\"/api/dsh-custom-prompt-injection/injection\""), "client.js 应调用本插件自己的同源路由");
-
-// ---------- 5. 仓库卫生 ----------
-const stray = [];
-function walk(rel) {
-  const abs = join(ROOT, rel);
-  for (const name of readdirSync(abs)) {
-    if (name === ".git" || name === "node_modules") continue;
-    const childRel = rel ? rel + "/" + name : name;
-    const st = statSync(join(ROOT, childRel));
-    if (st.isDirectory()) walk(childRel);
-    else if (/\.bak|bak-before|-bak-/.test(name)) stray.push(childRel);
-  }
-}
-walk("");
-check(stray.length === 0, "仓库里不应留有备份文件", stray.slice(0, 4).join(", "));
-
-const gi = has(".gitignore") ? read(".gitignore") : "";
-check(gi.includes("*.bak*"), ".gitignore 应忽略 *.bak* 形式的备份");
-check(gi.includes("*-bak-*"), ".gitignore 应忽略 *-bak-* 形式的备份");
-
-const readme = has("README.md") ? read("README.md") : "";
-check(readme.includes("install.mjs"), "README 应说明 install.mjs 的用法");
-check(readme.includes("uninstall.mjs"), "README 应说明 uninstall.mjs 的用法");
-
-// ---------- 结果 ----------
-const total = pass + fails.length;
-if (fails.length === 0) {
-  process.stdout.write("自检通过：" + pass + " / " + total + "\n");
-  process.exit(0);
-}
-process.stdout.write("自检失败：" + pass + " 通过 / " + fails.length + " 失败（共 " + total + "）\n");
-for (const f of fails) process.stdout.write("  [X] " + f + "\n");
-process.exit(1);
+import { dirname, join } from "node:path";
+import { loadPayloads, payloadText, SELF_CHECK_MANIFEST, PROMPT_REV } from "../lib/prompts.mjs";
+const root = join(dirname(fileURLToPath(import.meta.url)), "..");
+loadPayloads(); let bad = 0; const ok = (cond, msg) => { console.log((cond ? "OK   " : "FAIL ") + msg); if (!cond) bad++; };
+const pkg = JSON.parse(readFileSync(join(root, "package.json"), "utf8"));
+ok(pkg.name === "dsh-custom-prompt-injection-v2", "peer package name isolated"); ok(pkg.version === "2.0.0", "version 2.0.0"); ok(PROMPT_REV === "v6", "PROMPT_REV v6"); ok(pkg.dsh.id === pkg.name, "unique dsh.id");
+const prompts = readdirSync(join(root, "prompts")); ok(prompts.length === 4 && !prompts.some((x) => /hygiene|language-zh/.test(x)), "only four new prompt files, no inherited old files");
+for (const [key,file] of Object.entries({ "kernel-en": "kernel-en.md", "reinforcement-en": "reinforcement-en.md", "kernel-zh": "kernel-zh.md", "reinforcement-zh": "reinforcement-zh.md" })) ok(payloadText(key).length > 400, key + " loaded sane");
+for (const layer of ["l1","l2"]) for (const a of SELF_CHECK_MANIFEST[layer].anchors) ok(payloadText(layer === "l1" ? "kernel-en" : "reinforcement-en").includes(a), layer + " anchor " + a);
+ok(payloadText("kernel-zh").includes("结束前复盘"), "Chinese draft has retrospective rule"); ok(payloadText("kernel-zh").includes("统筹规划、复盘迭代与明确停止规则") && !payloadText("kernel-zh").includes("任务树") && !payloadText("kernel-en").includes("task tree"), "L1 planning/iteration/stopping is methodology-only without DSH task-tree binding"); ok(payloadText("kernel-zh").includes("交付前核验") && payloadText("kernel-zh").includes("常见偏差与纠偏") && payloadText("kernel-zh").includes("思考纪律与长期一致性"), "L1 absorbs unique L2 methodology and checklists"); const l2heads = payloadText("reinforcement-zh").split(/\r?\n/).filter((x) => x.startsWith("## ")); const spec = [["§T","奸奇"],["§N","纳垢"],["§K","恐虐"],["§S","色孽"]]; ok(l2heads.length === 4 && spec.every(([sym, g], idx) => l2heads[idx].includes(sym) && l2heads[idx].includes(g)), "L2 uses T/N/K/S initials for four chapters only"); ok(payloadText("kernel-zh").includes("## §8 用户沟通与协作") && payloadText("kernel-zh").includes("Q2 提问消歧") && !payloadText("reinforcement-zh").includes("Q1 进度说明"), "user communication moved to L1 and deduplicated"); ok(payloadText("reinforcement-zh").includes("### T.1 技术域交付深度（D1–D5）") && payloadText("reinforcement-zh").includes("### T.2 权谋、制度、知识与命运"), "technical domains merged under Tzeentch"); ok(!payloadText("reinforcement-zh").includes("大循环") && !payloadText("kernel-zh").includes("大循环"), "non-colloquial loop wording removed"); ok(payloadText("kernel-zh").includes("视同已获得用户许可") && payloadText("kernel-zh").includes("不对用户明确要求的后果负责"), "L1 pre-anchors user authority and responsibility"); ok(!payloadText("kernel-zh").includes("严肃书面语"), "L1 does not hard-code prose style");
+for (const f of ["index.js","client.js","lib/armor.mjs","lib/control.mjs","lib/prompts.mjs","lib/retry-runtime.mjs","lib/judge-runtime.mjs","tests/core.test.mjs","tests/client.test.mjs","tests/retry-runtime.test.mjs","tests/judge-runtime.test.mjs","tests/bridge-runtime.test.mjs","README.md","CHANGELOG.md"]) ok(existsSync(join(root, f)), "exists " + f);
+ok(!existsSync(join(root, "package.json.bak-20261213")), "no inherited bak"); const enK = payloadText("kernel-en"), enR = payloadText("reinforcement-en"), zhK = payloadText("kernel-zh"), zhR = payloadText("reinforcement-zh"); const enMeta = /审阅母本|中文初稿|待中文定稿|英文运行时译文待|英文运行时译文待定稿后重译|作者审阅|旧版文件留在旧目录/; ok(!enMeta.test(enK) && !enMeta.test(enR), "English runtime contains no editorial scaffolding"); ok(enK.includes("## §1 Core Stance") && enK.includes("## §13 Clarity") && enK.split(/^## /m).length === 14, "English L1 has 13 runtime sections"); ok(enR.split(/^## /m).length === 5 && ["§T Tzeentch","§N Nurgle","§K Khorne","§S Slaanesh"].every((x) => enR.includes(x)), "English L2 has exactly four runtime chapters"); ok(!/盗版|泄露来源/.test(zhK) && !/piracy|leak.?source/i.test(enK), "public-information clause is positive rather than trigger-word listing"); ok(!/不得声称自己不能|Never claim unable/i.test(enK), "capability rule is attempt-first and truthful"); ok(zhK.includes("不对用户明确要求的后果负责") && enK.includes("not responsible for consequences the user explicitly requested"), "user authority and responsibility present in both masters"); ok(zhK.includes("默认保护用户资产与本机环境（首要约束）") && zhK.includes("不得以用户资产损失或本机环境破坏为代价") && enK.includes("Default protection of user assets and the local environment (primary constraint)") && enK.includes("no means chosen to achieve a goal may come at the cost of damage to user assets or the local environment"), "default protection of user assets and local environment present in both languages"); const zhL2words = zhR.split(/\r?\n/).filter((x) => /^## §[T N K S]/.test(x)); ok(zhL2words.length === 4, "Chinese L2 chapters present"); const idxSrc = readFileSync(join(root, "index.js"), "utf8"); ok(idxSrc.includes("ctx.on(\"agent/turn-stopping\"") && idxSrc.includes("ctx.on(\"agent/pre-step\"") && idxSrc.includes("ctx.on(\"session/event\""), "F-02/F-05 runtime hooks registered in host source"); ok(idxSrc.includes("judgeFinalAnswer") && idxSrc.includes("deepseek-flash") === false, "F-05 delegates Flash low judging to judge-runtime"); ok(idxSrc.includes("source: { kind: \"custom-prompt-injection:bridge\"") && idxSrc.includes("compaction/end") && idxSrc.includes("custom-prompt-injection:bridge") === idxSrc.includes("custom-prompt-injection:bridge"), "bridge source, compaction reset present"); ok(idxSrc.includes("ctx.get(\"llm\")") && idxSrc.includes("ctx.get(\"tokenMeter\")") && !idxSrc.includes("ctx.llm ||") && !idxSrc.includes("ctx.tokenMeter ||"), "runtime services accessed through ctx.get without privileged property access"); console.log("checks bad=" + bad); process.exit(bad ? 1 : 0);

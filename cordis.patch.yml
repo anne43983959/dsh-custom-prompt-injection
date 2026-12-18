@@ -1,4 +1,3 @@
 - insert:
-    - id: dsh-custom-prompt-injection
-      name: dsh-custom-prompt-injection
-
+    - id: dsh-custom-prompt-injection-v2
+      name: dsh-custom-prompt-injection-v2
