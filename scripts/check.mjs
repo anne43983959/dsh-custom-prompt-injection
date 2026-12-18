@@ -61,12 +61,16 @@ for (const [name, text] of P) {
 check(kernelZh.includes("## §1") && kernelZh.includes("## §3"), "kernel-zh.md 缺少 §1 / §3 锚点");
 check(kernelEn.includes("## §1") && kernelEn.includes("## §3"), "kernel-en.md 缺少 §1 / §3 锚点");
 check(kernelZh.includes("## §9") && kernelEn.includes("## §9"), "kernel-*.md 缺少 §9 锚点");
-for (const [name, text] of [["reinforcement-zh.md", reinfZh], ["reinforcement-en.md", reinfEn]]) {
-  for (const sec of ["§A", "§B", "§C", "§O", "§C1", "§C2", "§C3", "§C4"]) {
-    check(text.includes("## " + sec + " "), name + " 缺少 " + sec + " 锚点");
-  }
-  check(/^## §D1 /m.test(text) && /^## §D5 /m.test(text), name + " 缺少 §D1–§D5 技术域模块");
+// zh 仍为原中文档；blue 自 1.7.0 起使用为 1214 写的英文新载荷 rev 2.0。
+for (const sec of ["§A", "§B", "§C", "§O", "§C1", "§C2", "§C3", "§C4"]) {
+  check(reinfZh.includes("## " + sec + " "), "reinforcement-zh.md 缺少 " + sec + " 锚点");
 }
+check(/^## §D1 /m.test(reinfZh) && /^## §D5 /m.test(reinfZh), "reinforcement-zh.md 缺少 §D1–§D5 技术域模块");
+check(kernelEn.includes("CPI-L1-ANCHOR: KERNEL-EN-REV-2.0") && kernelEn.includes("CPI-L1-END: KERNEL-EN-REV-2.0"), "kernel-en.md 缺少 1214 新载荷 rev2.0 边界锚点");
+check(kernelEn.includes("## §13 ") && kernelEn.includes("Default protection of user assets and the local environment"), "kernel-en.md 缺少 1214 新载荷核心章节");
+check(reinfEn.includes("CPI-L2-ANCHOR: REINFORCEMENT-EN-REV-2.0") && reinfEn.includes("CPI-L2-END: REINFORCEMENT-EN-REV-2.0"), "reinforcement-en.md 缺少 1214 新载荷 rev2.0 边界锚点");
+for (const sec of ["## §T Tzeentch", "## §N Nurgle", "## §K Khorne", "## §S Slaanesh"]) check(reinfEn.includes(sec), "reinforcement-en.md 缺少新载荷章节 " + sec);
+check(reinfEn.includes("Direct sensation first; no high-brow ornament"), "reinforcement-en.md 缺少色孽直感契约");
 
 // ---------- 4. 源码不该有的东西 ----------
 const indexSrc = has("index.js") ? read("index.js") : "";

@@ -84,7 +84,7 @@ const escapePromptVars = (text) => text.replace(/\{\{(?!(?:cwd|model|provider)\}
 const promptSha12 = (text) => createHash("sha256").update(text, "utf8").digest("hex").slice(0, 12);
 
 /** 注入内容版本标识与指纹：台账与工具输出用它判断记录是否跨版本可比。 */
-const PROMPT_REV = "v5";
+const PROMPT_REV = "v6";
 const PROMPT_SHA = promptSha12(PROMPT_TEXT + "\u0000" + PROMPT41_TEXT);
 
 /**
