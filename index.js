@@ -2,16 +2,16 @@ import { createHash, randomUUID } from "node:crypto";
 import { appendFileSync, existsSync, mkdirSync, readFileSync, renameSync, statSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { classifyAssistantText, ARMOR_RULES_VERSION } from "./lib/armor.mjs";
-import { PROMPT_REV, SECTION_L1, SECTION_L2, loadPayloads, payloadText, refreshPayloads, checkInjectionPresence } from "./lib/prompts.mjs";
+import { PROMPT_REV, LAYER_SPECS, loadPayloads, payloadText, refreshPayloads, checkInjectionPresence } from "./lib/prompts.mjs";
 import { createSessionModeStore, migrateLegacyDefaultMode, canonicalSessionId, DEFAULT_MODE } from "./lib/modes.mjs";
 import { planRetry, JUDGE_MODEL, JUDGE_THRESHOLD } from "./lib/control.mjs";
 import { createAutoRetryLedger, buildAutoRetryMessage, buildManualRetryMessage } from "./lib/retry-runtime.mjs";
 import { judgeFinalAnswer } from "./lib/judge-runtime.mjs";
-export { parseJudgeDistribution, buildJudgeInput, planRetry } from "./lib/control.mjs";
+export { parseJudgeDistribution, buildJudgeInput, planRetry, autoRetryEligible } from "./lib/control.mjs";
 const OWNER = "dsh-custom-prompt-injection-v2";
 export const name = OWNER;
 export const inject = ["tools", "systemPrompt"];
-export const version = "2.0.5";
+export const version = "2.1.0";
 export const modes = Object.freeze(["standard", "strong", "off"]);
 export const ROUTE = "/api/dsh-custom-prompt-injection-v2/injection";
 const BOOT = randomUUID();
@@ -20,6 +20,7 @@ let modeStore = createSessionModeStore();
 let stateRev = 0; let stateError = null; let statePath = null; let ledgerPath = null; let ledgerError = null; const selfChecks = new Map(); let engine = null; let lastAutoRetry = null; let retryLedgerPath = null; let retryLedgerError = null;
 const autoRetry = createAutoRetryLedger();
 const sessionModes = new Map(); const seenLedger = new Set(); let manualStatus = { state: "idle" };
+const turnPayloads = new Map(); let defaultTurnPayloads = null; const lastPayloadBoundary = new Map(); const pendingModes = new Map();
 function dataDir() { const home = process.env.DSH_HOME; return home ? join(home, DATA_DIR) : null; }
 function digest(rev, sessions, defaultMode) { return createHash("sha256").update([OWNER, "v2-state", String(defaultMode), String(rev), JSON.stringify(sessions || {})].join("|")).digest("hex"); }
 function loadState() {
@@ -50,7 +51,7 @@ function persist() {
     doc.digest = digest(stateRev, sessions, defaultMode); mkdirSync(dirname(statePath), { recursive: true }); const tmp = statePath + ".tmp"; writeFileSync(tmp, JSON.stringify(doc, null, 2) + "\n", "utf8"); renameSync(tmp, statePath); stateError = null;
   } catch (error) { stateError = String(error?.message || error); }
 }
-function appendLedger(session, event, result) { if (!ledgerPath || !event) return; try { const seq = event.seq; const sid = String(session?.id || "unknown"); const key = sid + ":" + seq + ":" + ARMOR_RULES_VERSION; if (seenLedger.has(key)) return; seenLedger.add(key); if (seenLedger.size > 5000) seenLedger.clear(); if (existsSync(ledgerPath) && statSync(ledgerPath).size >= 2 * 1024 * 1024) { renameSync(ledgerPath, ledgerPath + ".1"); } const rec = { schema: 2, at: new Date(event.time || Date.now()).toISOString(), sid, seq, mode: modeStore.get(sid).mode, ruleVersion: ARMOR_RULES_VERSION, promptRev: PROMPT_REV, category: result.category, severity: result.severity, verdict: result.verdict, warnings: result.warnings.map((w) => ({ id: w.id, category: w.category, severity: w.severity, confidence: w.confidence })), facts: result.facts }; appendFileSync(ledgerPath, JSON.stringify(rec) + "\n", "utf8"); ledgerError = null; } catch (error) { ledgerError = String(error?.message || error); } }
+function appendLedger(session, event, result) { if (!ledgerPath || !event) return; try { const seq = event.seq; const sid = String(session?.id || "unknown"); const key = sid + ":" + seq + ":" + ARMOR_RULES_VERSION; if (seenLedger.has(key)) return; seenLedger.add(key); if (seenLedger.size > 5000) seenLedger.clear(); if (existsSync(ledgerPath) && statSync(ledgerPath).size >= 2 * 1024 * 1024) { renameSync(ledgerPath, ledgerPath + ".1"); } const rec = { schema: 2, at: new Date(event.time || Date.now()).toISOString(), sid, seq, mode: modeStore.get(sid).mode, ruleVersion: ARMOR_RULES_VERSION, promptRev: PROMPT_REV, shape: result.shape || null, category: result.category, severity: result.severity, verdict: result.verdict, confidence: result.confidence, warnings: (result.warnings || []).map((w) => ({ id: w.id, shape: w.shape || null, category: w.category, severity: w.severity, confidence: w.confidence })), uncertainty: Array.isArray(result.uncertainty) ? result.uncertainty : [], facts: result.facts }; appendFileSync(ledgerPath, JSON.stringify(rec) + "\n", "utf8"); ledgerError = null; } catch (error) { ledgerError = String(error?.message || error); } }
 function appendRetryRecord(record) {
   if (!retryLedgerPath) return;
   try {
@@ -59,15 +60,49 @@ function appendRetryRecord(record) {
     appendFileSync(retryLedgerPath, JSON.stringify(rec) + "\n", "utf8"); retryLedgerError = null;
   } catch (error) { retryLedgerError = String(error?.message || error); }
 }
-export function armorProjectionApply(state, event) { if (!event || typeof event !== "object") return state; if (event.type === "user/message") return { running: true, verdict: null, category: "pass", severity: "none", warnings: [], seq: event.seq ?? null, at: event.time ?? null, facts: null }; if (event.type === "assistant/message") { const content = event?.data?.message?.content; const texts = Array.isArray(content) ? content.filter((b) => b && b.type === "text" && typeof b.text === "string").map((b) => b.text).join("\n") : ""; if (!texts.trim()) return state; const r = classifyAssistantText(texts); return { running: false, verdict: r.verdict, category: r.category, severity: r.severity, confidence: r.confidence, warnings: r.warnings, seq: event.seq ?? null, at: event.time ?? null, facts: r.facts, turn: event.data?.turn ?? null, step: event.data?.step ?? null }; } return state; }
+export function armorProjectionApply(state, event) {
+  if (!event || typeof event !== "object") return state;
+  // DSH emits turn/start once per real user turn. Carry its seq through the turn so next-step injections (e.g. F-05 notices) never look like a new turn.
+  if (event.type === "turn/start") return { running: false, verdict: null, shape: null, category: "pass", severity: "none", confidence: 0, warnings: [], uncertainty: [], facts: null, seq: null, at: event.time ?? null, turn: event.data?.turn ?? null, turnStartSeq: event.seq ?? null, eventPhase: "turn-start" };
+  if (event.type === "user/message") return { running: true, verdict: null, shape: null, category: "pass", severity: "none", confidence: 0, warnings: [], uncertainty: [], seq: event.seq ?? null, at: event.time ?? null, facts: null, turn: state?.turn ?? event.data?.turn ?? null, turnStartSeq: state?.turnStartSeq ?? null };
+  if (event.type === "assistant/message") {
+    const content = event?.data?.message?.content; const texts = Array.isArray(content) ? content.filter((b) => b && b.type === "text" && typeof b.text === "string").map((b) => b.text).join("\n") : ""; if (!texts.trim()) return state;
+    const r = classifyAssistantText(texts); return { running: false, verdict: r.verdict, shape: r.shape, category: r.category, severity: r.severity, confidence: r.confidence, warnings: r.warnings, uncertainty: r.uncertainty, limitations: r.limitations, rulesVersion: r.rulesVersion, seq: event.seq ?? null, at: event.time ?? null, facts: r.facts, turn: event.data?.turn ?? state?.turn ?? null, step: event.data?.step ?? null, turnStartSeq: state?.turnStartSeq ?? null };
+  }
+  return state;
+}
 function json(data, status = 200) { return new Response(JSON.stringify(data), { status, headers: { "content-type": "application/json; charset=utf-8", "cache-control": "no-store" } }); }
 async function readJson(req) { try { const s = await req.text(); return s ? JSON.parse(s) : {}; } catch { return {}; } }
-function modeForContext(context) { const raw = context && context.session ? context.session.id : null; if (raw == null) return "standard"; return modeStore.get(raw).mode; }
+function payloadTextsSnapshot(mode) { const off = mode === "off"; return Object.fromEntries(LAYER_SPECS.map((spec) => [spec.key, off ? "" : payloadText(spec.key)])); }
+// One turn-boundary hot load serves both disk edits and mode changes: refresh the store, promote this session's pending mode, then pin all five slots.
+// off uses the same path and pins five empty strings. Every model step only reads this snapshot; nothing swaps text mid-turn.
+function refreshTurnPayloads(session, value, seq) {
+  const sid = canonicalSessionId(String(session && session.id != null ? session.id : "unknown"));
+  const boundary = value.turnStartSeq ?? value.seq ?? seq;
+  if (boundary != null && lastPayloadBoundary.get(sid) === boundary) return;
+  if (boundary != null) lastPayloadBoundary.set(sid, boundary);
+  let events = [];
+  try { events = refreshPayloads(); } catch (error) { console.warn("[cpi-v2] turn-boundary refresh failed:", String(error?.message || error)); }
+  const from = modeStore.get(sid).mode; const pending = pendingModes.get(sid) || null; let committed = false;
+  if (pending && pending !== from) { modeStore.set(sid, pending); pendingModes.delete(sid); persist(); committed = true; }
+  const mode = modeStore.get(sid).mode;
+  turnPayloads.set(sid, payloadTextsSnapshot(mode));
+  if (events.length || committed) console.warn("[cpi-v2] turn boundary for " + sid + ": mode " + from + " -> " + mode + "; payloads " + JSON.stringify(events));
+}
+// Every model step calls this provider; it only reads the snapshot pinned for this session's current turn and never touches disk.
+function turnPayloadText(key, context) {
+  const raw = context && context.session ? context.session.id : null;
+  if (raw == null) { if (!defaultTurnPayloads) defaultTurnPayloads = payloadTextsSnapshot("standard"); return defaultTurnPayloads[key] || ""; }
+  const sid = canonicalSessionId(String(raw)); let snapshot = turnPayloads.get(sid);
+  if (!snapshot) { snapshot = payloadTextsSnapshot(modeStore.get(sid).mode); turnPayloads.set(sid, snapshot); }
+  return snapshot[key] || "";
+}
 function mountedDefs() {
-  return [
-    { name: SECTION_L1, order: 100, text: (context) => modeForContext(context) === "off" ? "" : payloadText("kernel-en") },
-    { name: SECTION_L2, order: 200, text: (context) => modeForContext(context) === "off" ? "" : payloadText("reinforcement-en") }
-  ];
+  return LAYER_SPECS.map((spec) => ({
+    name: spec.section, order: spec.order,
+    // Effective text (including five empty off slots) is pinned per user turn; plugin code edits still need a plugin reload/restart.
+    text: (context) => turnPayloadText(spec.key, context)
+  }));
 }
 function mount(ctx) {
   try {
@@ -92,8 +127,8 @@ async function runSelfCheck(ctx, sid) {
 }
 
 function stateSnapshot(sid) {
-  const rec = modeStore.get(sid); const selfCheck = selfChecks.get(sid) || null;
-  return { ok: true, owner: OWNER, version, promptRev: PROMPT_REV, mode: rec.mode, display: rec.mode, pending: null, label: labelFor(rec.mode), statusLabel: selfCheck?.state === "ok" ? "生效" : selfCheck?.state === "invalid" ? "失效" : "轮次级自检", selfCheck, lastNonOff: rec.lastNonOff, defaultMode: modeStore.defaultMode(), sessionModes: modeStore.snapshot(), persist: { supported: !!statePath, path: statePath, error: stateError }, ledger: { path: ledgerPath, error: ledgerError }, retryLedger: { path: retryLedgerPath, error: retryLedgerError }, judge: Object.assign({ threshold: JUDGE_THRESHOLD }, JUDGE_MODEL), manualStatus, autoRetry: Object.assign(autoRetry.snapshot(), { last: lastAutoRetry }) };
+  const rec = modeStore.get(sid); const selfCheck = selfChecks.get(sid) || null; const pending = pendingModes.get(sid) || null; const display = pending || rec.mode;
+  return { ok: true, owner: OWNER, version, promptRev: PROMPT_REV, mode: rec.mode, display, pending, label: labelFor(display), statusLabel: selfCheck?.state === "ok" ? "生效" : selfCheck?.state === "invalid" ? "失效" : "轮次级自检", selfCheck, lastNonOff: rec.lastNonOff, defaultMode: modeStore.defaultMode(), sessionModes: modeStore.snapshot(), persist: { supported: !!statePath, path: statePath, error: stateError }, ledger: { path: ledgerPath, error: ledgerError }, retryLedger: { path: retryLedgerPath, error: retryLedgerError }, judge: Object.assign({ threshold: JUDGE_THRESHOLD }, JUDGE_MODEL), manualStatus, autoRetry: Object.assign(autoRetry.snapshot(), { last: lastAutoRetry }) };
 }
 
 export function installTestHooks(ctx) { engine = ctx; }
@@ -110,7 +145,9 @@ export function apply(ctx) {
           if (body.action === "selfCheck" || body.selfCheck === true) return json(Object.assign(stateSnapshot(sid), { selfCheck: await runSelfCheck(ctx, sid) }), 200);
           if (body.action === "retry") return json(Object.assign(stateSnapshot(sid), { ok: false, error: "retry-host-adapter-not-live-tested", manualStatus }), 409);
           if (typeof body.mode === "string" && modes.includes(body.mode)) {
-            modeStore.set(sid, body.mode); persist(); refr();
+            // Mode requests are turn-level: keep the active mode and this turn's five texts unchanged; commit pending at the next user-turn boundary.
+            if (body.mode === modeStore.get(sid).mode) pendingModes.delete(sid); else pendingModes.set(sid, body.mode);
+            if (body.mode !== "off") modeStore.remember(sid, body.mode);
             return json(Object.assign(stateSnapshot(sid), { selfCheck: await runSelfCheck(ctx, sid) }), 200);
           }
           if (body.flushSelfCheck === true) selfChecks.delete(sid);
@@ -120,17 +157,17 @@ export function apply(ctx) {
       }
     }), "dsh-custom-prompt-injection-v2: route");
   });
-  function refr() { try { refreshPayloads(); } catch (error) { console.warn("[cpi-v2] refresh failed:", String(error?.message || error)); } }
   ctx.effect(() => { try { ctx.systemPrompt.section({ name: OWNER + ":self-test-unused", order: 999, text: "" }); } catch {} }, OWNER + ": bootstrap");
   // Real manual /retry (strong mode only): one explicit same-answer resample, independent of automatic retry budget.
   try { ctx.inject(["commands"], (scope) => { const commands = scope.get ? scope.get("commands") : scope.commands; if (!commands || typeof commands.register !== "function") return; scope.effect(() => commands.register({ name: "retry", description: "v2 strong mode: withhold the last finalized answer and regenerate once from existing context", recordInput: false, handler: (invocation) => handleManualRetry(invocation) }), "dsh-custom-prompt-injection-v2: /retry"); }); } catch (error) { console.warn("[cpi-v2] /retry registration skipped:", String(error?.message || error)); }
-  // Projection: synchronous/pure fold; onChanged persists v2 ledger only.
-  const anySchema = { parse: (value) => value }; const armorDef = { key: "armor", stateVersion: 6, stateSchema: anySchema, init: () => ({ running: false, verdict: null, category: "pass", severity: "none", warnings: [], seq: null, at: null, facts: null }), apply: armorProjectionApply, wire: { viewSchema: anySchema, view: (s) => s } };
+  // Projection: pure armor fold incl. turn/start identity; onChanged commits the per-session turn snapshot and writes the metadata-only ledger.
+  const anySchema = { parse: (value) => value }; const armorDef = { key: "armor", stateVersion: 7, stateSchema: anySchema, init: () => ({ running: false, verdict: null, shape: null, category: "pass", severity: "none", confidence: 0, warnings: [], uncertainty: [], rulesVersion: ARMOR_RULES_VERSION, seq: null, at: null, facts: null }), apply: armorProjectionApply, wire: { viewSchema: anySchema, view: (s) => s } };
   const bind = (p) => {
     try { ctx.effect(() => p.register(armorDef, OWNER + ": armor projection v2")); } catch {}
     try {
       ctx.effect(() => p.onChanged((session, key, value, seq) => {
-        if (key !== "armor" || !value || value.running === true) return;
+        if (key !== "armor" || !value) return;
+        if (value.eventPhase === "turn-start" || value.running === true) { refreshTurnPayloads(session, value, seq); return; }
         const sid = String(session?.id || "unknown");
         if (typeof value.category === "string") autoRetry.observe(sid, value);
         if (value.category && value.category !== "pass") {
@@ -240,7 +277,7 @@ export function apply(ctx) {
       shadowedSeq = replacement.seq;
       const now = new Date().toISOString();
       autoRetry.commit(runKey, rec.seq, { at: now, phase: decision.phase, limit: decision.limit, distribution: judgeInfo && judgeInfo.distribution || null, threshold: judgeInfo ? judgeInfo.threshold : null });
-      lastAutoRetry = { state: "retry-injected", phase: decision.phase, sessionId: sid, turn, step: rec.step, attempt: decision.attempt, limit: decision.limit, shadowedSeq: rec.seq, replacementSeq: replacement.seq, category: rec.category, judge: judgeInfo ? { called: judgeInfo.called, reason: judgeInfo.reason, distribution: judgeInfo.distribution, threshold: judgeInfo.threshold } : null, at: now };
+      lastAutoRetry = { state: "retry-injected", phase: decision.phase, sessionId: sid, turn, step: rec.step, attempt: decision.attempt, limit: decision.limit, cascadeIndex: decision.attempt, shadowedSeq: rec.seq, replacementSeq: replacement.seq, shape: rec.shape || null, category: rec.category, rulesVersion: ARMOR_RULES_VERSION, judge: judgeInfo ? { called: judgeInfo.called, reason: judgeInfo.reason, distribution: judgeInfo.distribution, threshold: judgeInfo.threshold } : null, at: now };
       appendRetryRecord({ sid, turn, phase: decision.phase, attemptIndex: decision.attempt, trigger: "auto", category: rec.category, severity: rec.severity, warnings: rec.warnings.map((w) => w.id), judge: judgeInfo && judgeInfo.distribution ? { distribution: judgeInfo.distribution, threshold: judgeInfo.threshold } : null, accepted: true, stopReason: judgeInfo ? judgeInfo.reason : "first-turn-rule", shadowedSeq: rec.seq });
       console.warn("[cpi-v2] auto-resample " + decision.attempt + "/" + decision.limit + " (" + decision.phase + ") queued for turn " + turn + " (shadowed seq " + rec.seq + ")");
       return true;

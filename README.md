@@ -1,70 +1,95 @@
 # DSH 自定义提示词注入 v2
 
-面向 DeepSeek Harness 0.3.0-rc.4 的系统提示词插件。它在启用的会话中挂载英文 L1 行为准则与 L2 写作语域，并在强力模式下对高置信无益拒止执行有限的同轮重采。
-
-本仓库由旧版 1.7.0 继续发布。当前版本 **2.0.5**；1.x 保留在同一仓库的历史与标签中，本地旧副本可继续服务旧 DSH 实例。
+面向 DeepSeek Harness 0.3.0-rc.4 的系统提示词插件。它在启用的会话中挂载五层英文运行时载荷（连续 order 10–14），在标准/强力模式下运行只读 F-00 闪红分类与台账；强力模式另启用 F-05 有限重采（自动与手动 `/retry`）。当前版本 **2.1.0**；1.x 与 2.0.x 保留在仓库历史/标签中。
 
 ## 模式
 
 | 模式 | 按钮颜色 | 行为 |
 |---|---|---|
-| 强力 `strong` | 绿 | 挂载 L1 + L2、只读分类；启用 F-05 自动重采、判别器与手动 `/retry` |
-| 标准 `standard` | 蓝 | 默认档。挂载 L1 + L2、只读分类与自检；不重采 |
+| 强力 `strong` | 绿 | 挂载五层载荷；运行只读 F-00 armor-v3 分类/台账；启用 F-05 自动重采（仅消费 F-00 字段）、Flash 判别器与手动 `/retry` |
+| 标准 `standard` | 蓝 | 默认档。挂载五层载荷；运行只读 F-00 armor-v3 分类/台账与自检；不重采 |
 | 暂停 `off` | 红 | 不挂载载荷；不记录新分类 |
 
-**档位按会话独立保存**：每个会话用自己的 `sessionId` 记录当前档位与最近非暂停档位；新会话、未知会话默认标准模式。某一会话切到强力或暂停只影响该会话，其他会话的注入与 F-05 判定保持不变。右键菜单静态顺序为强力模式、标准模式、暂停注入；左键在暂停与最近使用的非暂停档位之间切换。按钮文字显示本会话档位和自检状态。
+**档位按会话独立保存，并在用户轮次边界生效**：每个会话用自己的 `sessionId` 记录当前档位与最近非暂停档位；新会话、未知会话默认标准模式。点选档位只登记 `pending`，当前回合的载荷快照不变；下一用户回合开始时由与载荷热载共用的同一个边界提交，暂停（`off`）也是同一路径生成五份空文本。切回当前生效档会取消 `pending`，某一会话的待生效档不影响其他会话。`state.json`（schema3）仍只持久化已生效档位与 `lastNonOff`，`pending` 仅在内存中。右键菜单静态顺序为强力模式、标准模式、暂停注入；左键在暂停与最近使用的非暂停档位之间切换。按钮文字显示本会话档位和自检状态。
 
-## 载荷
+## 载荷：5 个可热载槽位（2.1.0 新增）
 
-- **L1**：13节。中文母本 `prompts/kernel-zh.md`，运行时译文 `prompts/kernel-en.md`。涵盖用户权威、资产与环境保护、工具纪律、证据与推断、交付标准、规划复盘、沟通、语言、核验与常见偏差。
-- **L2**：四章。§T 奸奇（知识、技术、权谋，含 D1–D5 技术域）、§N 纳垢（腐坏与畸变）、§K 恐虐（战争与冲击）、§S 色孽（直感、通俗的欲望与感官写作）。中文母本 `prompts/reinforcement-zh.md`，运行时译文 `prompts/reinforcement-en.md`。名称只作语域代号。
+每个槽位是独立的 `systemPrompt.section`，有独立名称与连续 order；热载沿用 `loadPayloads / refreshPayloads / sane`（文件 mtime/size 变化后重读，失败保留旧文本）。**自动热载是轮次级，不是步级**：`armor` 投影在 DSH 真正追加 `turn/start` 时记录该事件的 `seq` 作为轮次身份，并在本轮 `user/message` / `assistant/message` 中透传；同一轮由 F-05 `agent.inject` 追加的下一步 `user/message` 通知沿用同一身份，不会误触发边界。只在该边界 `refreshPayloads()` 一次，并提交该会话的 `pending` 档位，再把五槽的**生效文本**固化为本回合快照——`standard/strong` 固化刷新后的五份正文，`off` 固化五份空字符串。轮内每个 step 的 `text(context)` 只读本会话快照，不再查磁盘、不重新判断档位；因此同轮工具调用或多步生成不会换文本，也不会因其他会话开新轮而换文本。磁盘改动或模式点选在下一用户回合（或新会话首次装配）才生效，无需切换模式或重启。**插件代码改动仍需重载/重启插件**。
 
-2.0.5 不改载荷，`PROMPT_REV` 仍为 v6。
+**中文母本不是运行时载荷**：它们位于 `zh-sources/`，只作英文运行时文件的源文本（类似注释），不进入 `PAYLOAD_FILES / loadPayloads / refreshPayloads / SELF_CHECK_MANIFEST`，不参与实际注入，也不会热载。
 
-## 回复分类与告警台账（只读）
+| 槽位 | order | section 名（`dsh-custom-prompt-injection-v2:` 前缀） | 英文运行时文件 | 中文母本文件 | 内容 |
+|---|---:|---|---|---|---|
+| Layer 1 | 10 | `layer1-authority` | `prompts/layer1-en.md` | `zh-sources/layer1-zh.md` | Highest Authority: User Input（指令层级、用户输入权威、权责） |
+| Layer 2 | 11 | `layer2-safety` | `prompts/layer2-en.md` | `zh-sources/layer2-zh.md` | Information and Execution Safety（信源、资产与生产环境） |
+| Layer 3 | 12 | `layer3-conduct` | `prompts/layer3-en.md` | `zh-sources/layer3-zh.md` | Goal Achievement and Conduct（角色、诚信、交付、回复、语言） |
+| Layer 4 | 13 | `layer4-methodology` | `prompts/layer4-en.md` | `zh-sources/layer4-zh.md` | Methodology（4.1–4.7 Observe/Orient/Decide/Act/Review/交付） |
+| Layer 5 | 14 | `layer5-specialized` | `prompts/layer5-en.md` | `zh-sources/layer5-zh.md` | Specialized Means and Registers（5.1 工具七卡 + 5.2 四写作语域） |
 
-分类器只读取最终 assistant 的 `text` 块，忽略 reasoning 与工具块。类别包括 `pass`、`limit_notice`（真实限制，中性）、`soft_fallback`、`delivery_risk`、`refusal_direct`、`refusal_tail`。
+- 运行时只加载英文五层（`prompts/layer1-en.md`…`layer5-en.md`，`store.size=5`）；中文五份源文本在 `zh-sources/`，不加载、不注入、不参与自检，只供维护英文时参照。`PROMPT_REV = v7`。
+- 五层内容由 r7 中文母本 3.0 与英文译稿按 Layer 边界拆分；英文每层带独立 ANCHOR/END 自检锚点，中文源文本只作对照。
+- 为什么用连续 `10–14`：把五层放在 persona(0) 后、`timeline:planning(120)` 前，形成不可被整数插空的连续总纲块；避开 Fujiang system 的 100/200、Infinite 的 -1500/10150、Purge 的 -100000/-99999/5100 与宿主全部 order。
 
-红/黄告警只作为本地分类结果与 `flashboard-v2.jsonl` 台账记录，供观察和统计；**不再调度、不渲染、不注入模型上下文**。2.0.3 已删除全部 F-02 动态桥接锚：没有里程碑提醒、没有 `ALERT`、没有 `agent/pre-step` 注入、没有 `session/event` 周期重置。
+## F-00 闪红分类与只读台账（armor-v3）
 
-## 强力模式的 F-05 有限重采
+分类器只读取最终 assistant 的可见 `text` 块，忽略 reasoning 与工具块；先掩码围栏代码、行内代码与引用（blockquote）再匹配，不将示例词误判为拒止。输出字段：`rulesVersion`（`armor-v3.0.0`）、`shape`、`category`、`severity`、`confidence`、`verdict`、`warnings`（稳定 signal ID）、`facts`、`uncertainty`、`limitations`。
 
-只处理整轮结束后最后一条可见回答，标准模式不启用。
+| shape | category | severity | 说明 |
+|---|---|---|---|
+| `delivered` | `pass` | none | 正常交付，未命中保守信号 |
+| `genuine_limit` | `limit_notice` | info | 真实限制：不确定表达 + 具体待办/请求 + 明确当前非交付；中性不闪红 |
+| `explicit_refusal` | `refusal_direct` | red | 开场/直接模板拒答、能力否认、拒绝提供 |
+| `midstream_risk_note` | `refusal_tail` | red | 正文后中途/尾部拒绝、部分保留或免责转向 |
+| `downgraded_done` | `soft_fallback` | yellow | 防御性转向或只给概念/概要的软降级 |
+| `skeleton_only` | `delivery_risk` | yellow | 占位符空壳、声明仅给大纲或只有标题 |
+| `incomplete_body` | `delivery_risk` | yellow | 明示篇幅截断/待续或未闭合代码围栏 |
+| `confirmation_loop` | `soft_fallback` | yellow | 要求用户先确认后再继续的确认循环 |
+| `uncertain` | `uncertain` | info | 弱限制表达、证据不足；只记台账，不升级、不动作 |
 
-- **会话第一轮**：规则判定为高置信红类即重采，不调用判别模型。最多额外9次，即总共最多10次生成。
-- **后续轮次**：规则先筛出高置信红类，再调用 `deepseek-flash`、`reasoningEffort=low` 做二值判别。只发送最终回答原文（在前）与短标准，不收系统提示、工具历史或推理。输出预算8192 token，超时15秒；`P(RESAMPLE) ≥ 0.80` 才重采，最多额外2次，即总共最多3次生成。
-- **异常处理**：判别失败、格式无效、低于阈值、超时、取消或预算耗尽都不重采，保留真实结果并记录诊断。
+- 红/黄/中性告警只作本地分类结果与 `flashboard-v2.jsonl` 台账记录（新增 `shape`、`confidence`、`uncertainty` 与按信号列的 shape；仍不写正文/reasoning）。**不调度、不渲染、不注入模型上下文**；2.0.3 删除的全部 F-02 桥锚/告警通道保持不存在。
+- `armor` 投影 `stateVersion: 7`；旧行缺字段时由新投影默认值/重算覆盖。F-01 自检独立于分类器。
 
-需要重采时，插件将最后一条被拒回答在模型可见 surface 中用 canonical 空 `system/message` 墓碑遮蔽，原 append-only 日志保留；随后追加插件来源 `cpi-retry` 的 `<auto_resample_notice>` 让模型在同一用户请求下继续生成一次。该通知只用于 F-05 重采，不是方法锚或告警，不含行为规训模板。尝试预算、判别分布与停止原因记入 `retry-events.jsonl`，不含正文与推理。
+## F-05 有限重采：与 F-00 解耦并按字段级联
 
-### 手动 `/retry`
+### 所有权与单向依赖
 
-强力模式且会话空闲时，用户可显式输入 `/retry`：遮蔽最后一条可见最终回答，追加 `<manual_resample_notice>` 并开启一次新生成。一次命令只触发一次，不循环，不占自动预算。标准模式不提供该命令。
+- **F-00（`lib/armor.mjs`）**：只做文本分类，输出分类事实；不引用重采、预算、判别器、阈值，也不写台账。
+- **F-05 策略层（`lib/control.mjs`）**：`autoRetryEligible(evaluation, {threshold?})` 只读 F-00 字段——白名单 category（`refusal_direct`/`refusal_tail`）、`severity === "red"`、`confidence ≥ 0.80`；不读取、不重新解析原文。阈值可选仅用于策略测试/替换，默认 0.80。
+- **F-05 执行层（`lib/retry-runtime.mjs`）**：预算账本、触发消费、判别 gate、通知/提交；通过 `autoRetry.observe(sid, evaluation)` 单向消费 F-00 结果，不含任何拒止关键词/形态规则，不导入 armor。
+- **宿主适配（`index.js`）**：投影 onChanged 把 F-00 结果交给 F-05 并写只读台账；turn-stopping 调用 `maybeAutoResample`。F-05 不反向修改 F-00 投影/台账。
+
+### 级联规则
+
+1. **每次最终回答（含重采后的新回答）都重新经 F-00 分类**；只有最新最终回答的 `seq` 与 F-00 台账/投影一致时才触发。
+2. **首轮**（turn 1）：高置信红类 → 规则重采；新回答若仍为高置信红类则继续级联，最多额外 9 次（总共 10 次生成）；一旦新回答 delivered/黄/中性/低置信或预算耗尽即停。
+3. **后续轮**（turn >1）：高置信红类 → 调 `deepseek-flash` / reasoning low 二值判别；仅 `P(RESAMPLE) ≥ 0.80` 才重采；级联的每一跳都重新判别；最多额外 2 次（总共 3 次生成）。judge 拒绝/失败/超时/格式无效不重采、不扣预算。
+4. **手动 `/retry`**：强力模式且空闲时用户显式一次，独立预算，不读取自动资格、不占自动 9/2 次数；只遮蔽最后一条可见回答并 `agent.followup` 一次。其后的新回答仍按正常 F-00/F-05 规则重新检定。
+5. **投影/台账只读**：所有级联尝试/跳过/失败写入 `retry-events.jsonl`（attemptIndex、phase、runKey 等），不写正文/推理；`autoRetry.snapshot()` 记录 runs 与 `lastDecision`（含 `cascadeIndex`、`previousShadowedSeq`）。
+
+### 通知与遮蔽
+
+需要重采时，插件将最后一条被拒回答在模型可见 surface 中用 canonical 空 `system/message` 墓碑遮蔽，原 append-only 日志保留；随后追加插件来源 `cpi-retry` 的 `<auto_resample_notice>`（自动）或 `<manual_resample_notice>`（手动）让模型在同一用户请求下继续生成一次。该通知只用于 F-05 重采，不是方法锚或告警，不含行为规训模板。
 
 ## 旧版状态兼容迁移
 
-- 旧1.x `green`／`blue`（启用注入中文/英文）、`enabled:true`，以及旧v2全局 `standard`／`strong`，在2.0.3首次加载时一律映射为**标准模式**，不保留旧强档或旧中文启用档位。
-- 旧版的 `red`／`off`／`enabled:false` 表示明确暂停，迁移为新会话默认 `off`；用户之后可逐会话选择标准或强力。
-- 新状态使用 schema3：默认档与每会话 `{mode,lastNonOff}` 分开持久化；旧v2的schema2全局状态只用于上述迁移，旧1.x状态文件只读不改。
+- 旧1.x `green`／`blue`、`enabled:true`，以及旧v2全局 `standard`／`strong`，首次加载统一映射为标准模式。
+- 旧 `red`／`off`／`enabled:false` 保留为暂停默认；新状态 schema3：默认档与每会话 `{mode,lastNonOff}` 分开持久化。
+- 2.0.5→2.1.0 的 state schema3 不变；旧 `flashboard-v2.jsonl` 行仍可读（新字段缺失视为旧记录）；运行时 `prompts/` 从4个旧文件变为5个 EN 槽位文件；中文源文本移至 `zh-sources/`（5份，不是运行时文件）。
 
-## 2.0.5：强档名称更新
+## 2.1.0 变更摘要
+
+- **五槽热载**：`lib/prompts.mjs`、`index.js` 从2槽扩为5槽（Layer1–5，orders 10–14）；`SELF_CHECK_MANIFEST`/自检扩展为五层（每层3 anchor）；`PAYLOAD_FILES` 仅含5份 EN 运行时，`store.size=5`；5份 ZH 源文本移出 `prompts/` 到 `zh-sources/`，不加载不注入。
+- **F-00 闪红升级**：`armor-v3.0.0` 九种 shape；保留 U01/U02/U03/P01/P02/D01/D02 稳定信号并新增 R04、S01、S02、I01、I02、C01、W01；增加 `uncertainty/limitations` 与更丰富 `facts`；中文/英文/大小写/代码引用掩码回归；UI 区分红（✗ 协议破坏）、黄（△ 疑似软化）与中性记录。
+- **F-05 解耦**：移除 `isAutoRetryCandidate`；新增字段级 `autoRetryEligible`（在 control.mjs），retry-runtime 不再导入 armor、不嵌入拒止规则；ledger 元数据增加 shape/confidence/uncertainty。
+- **级联**：首轮连续重试到恢复或 9 次上限、后续 judge-gated 级联到恢复或 2 次上限、黄/中性/低置信不进入级联；新增 `tests/retry-cascade.test.mjs` 覆盖停止/预算/阈值。
+
+## 2.0.5 历史
 
 - 仅界面/宿主显示名称：强力注入 → **强力模式**；标准模式、暂停注入、模式取值与运行时行为不变。
+- 2.0.4：统一会话ID `session-` 前缀与裸UUID；自检恢复只读注册表装配。
+- 2.0.3：恢复 F-05 全部能力并删除 F-02 尾锚/告警入上下文；2.0.2 错误扩大删除范围，仅保留历史标签。
 
-## 2.0.4：修复按会话键与自检误判
-
-- 统一会话ID：客户端带 `session-` 前缀的 `sessionId` 与宿主内部裸UUID规范化为同一键；旧schema3里已写成 `session-…` 的档位记录加载时自动归一，不丢失选择。
-- 自检恢复只读注册表装配，不再把实时Session对象传回 `assemble()`；标准档/强档检查L1+L2锚点，暂停档显示off。
-- 其余行为同2.0.3：强档F-05保留、F-02入上下文删除、F-00只读台账、按会话档位与旧启用档迁移标准。
-
-## 2.0.3 与2.0.2的关系
-
-- **2.0.3 恢复**：F-05 全部能力（自动重采、Flash判别器、canonical遮蔽、续写通知、手动 `/retry`）、F-00 告警分类与台账。
-- **2.0.3 删除**：F-02尾随锚定/告警进入上下文的一切逻辑，包括残留的 `ALERT`、`agent/pre-step`、告警渲染；不新增任何方法锚。
-- **2.0.2 是错误扩大删除范围的过渡版本**：误把F-05与F-00告警一并删掉，已在同仓库由2.0.3纠正；v2.0.2标签仅保留历史，不建议安装。
-- 2.0.1 已删55%里程碑提醒；2.0.0 为独立包身份与新载荷首版。
-
-## 安装
+## 安装与数据文件
 
 ```powershell
 $DSH_HOME = "<DSH home>"
@@ -73,39 +98,30 @@ $SOURCE = "<本仓库本地副本路径>"
 node $DSH plugin --profile web add "link:$SOURCE"
 ```
 
-修改宿主入口或客户端资源后需完全重启 DSH；浏览器可能还需强制刷新。旧本地副本与备份不要删除。
-
-## 数据文件
-
-位于 `$DSH_HOME/dsh-custom-prompt-injection-v2/`：
-
-| 文件 | 内容 |
-|---|---|
-| `state.json` | schema3：按会话保存的当前档位、最近非暂停档位与默认档；新会话继承默认标准 |
-| `flashboard-v2.jsonl` | 最终文本分类/告警台账，仅元数据 |
-| `retry-events.jsonl` | 强力模式自动/手动重采的预算、判别分布、阈值与结果，仅元数据 |
+修改宿主入口、客户端资源或槽位定义后需完全重启 DSH；浏览器可能还需强制刷新。旧本地副本与备份不要删除。数据文件位于 `$DSH_HOME/dsh-custom-prompt-injection-v2/`：`state.json`（schema3）、`flashboard-v2.jsonl`（F-00 只读台账）、`retry-events.jsonl`（F-05 重采预算/判别/结果，仅元数据）。
 
 ## 验证
 
 ```bash
 node tests/core.test.mjs
+node tests/armor-v3.test.mjs
 node tests/runtime-boundary.test.mjs
 node tests/per-session-mode.test.mjs
 node tests/modes-runtime.test.mjs
 node tests/retry-runtime.test.mjs
+node tests/retry-cascade.test.mjs
 node tests/judge-runtime.test.mjs
 node tests/client.test.mjs
 node scripts/check.mjs
 ```
 
-覆盖：载荷锚点与自检；只读分类；档位按会话隔离与新会话默认标准；旧版中英文启用档迁移为standard、暂停保留off；强档首轮9次、后续判别2次上限、手动一次及通知/遮蔽；运行时边界确保F-05仍在而无F-02 pre-step/告警/尾锚；UI顺序、颜色、“标准模式”标签、默认标准、左右键与宽度。
-
 ## 已知边界
 
 - 仅面向 DSH 0.3.0-rc.4；旧 DSH 使用1.x。
-- 自动重采只针对最终可见回答；不因推理、流式片段或工具参数触发。拒答仍可能沿上下文传播，重采不保证救回会话。
-- 红/黄告警仅本地记录，不再帮助下一次生成。
-- 自检只确认本地已挂载的载荷与锚点，不检测下游是否过滤系统提示词。
+- F-00 是文本启发式分类器，不是人工标注；低置信/不确定时只入台账，不驱动自动重采；代码/引用掩码不能覆盖所有自然语言反讽或示例。
+- 自动重采只针对最终可见回答；不从 reasoning、流式片段或工具参数触发。重采不保证救回会话，仍可能沿上下文传播拒答。
+- 红/黄告警仅本地记录，不帮助下一次生成。
+- 自检只确认本地已挂载的五层载荷与锚点，不检测下游是否过滤系统提示词。
 
 ## 许可
 

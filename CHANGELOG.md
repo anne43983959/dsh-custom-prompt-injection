@@ -1,5 +1,62 @@
 # Changelog
 
+## Unreleased — 恢复轮次级热载：载荷刷新与模式切换共用轮次边界（2026-12-20）
+
+- 复盘：DSH rc.4 `dsh-agent-loop` 的每个 step 都调用 `preStep → systemPrompt.assemble`，section 的 `text(context)` 每步执行。上一版把 `refreshPayloads()` 放进 `text`，实测同一次用户轮次内、工具返回后的下一次模型请求就换入探针，确属**步级**；轮中改文件会立刻替换系统提示词并击穿前缀缓存，且与旧版轮次语义不一致。
+- 旧实现（git `v1.7.0`，机制源自 `c6f6387` 1.3.0）：`armor` 投影 `onChanged` 在 `running=true` 且该会话出现新 `seq` 时，同一边界先 `refreshPayloads()`，再 `applyPendingMode()`；模式 POST 只登记 pending，单轮内所有请求固定用同一套载荷。旧 `red` 仍挂常驻 hygiene，不等同于现版 `off`。
+- 现版纠正：`pendingModes` 按会话保存点选目标；POST mode 只写 pending 与内存中的 lastNonOff，不改当前生效模式、不立即刷新全局载荷。`armor` 投影以 `turn/start` 事件的 `seq` 为轮次身份并在轮内透传，边界统一执行「刷新全局载荷 → 提交 pending → 由 `payloadTextsSnapshot(mode)` 生成该会话五槽快照并 pin」；`off` 走同一路径，只是五槽均为空字符串。同轮 F-05 `agent.inject` 的续写 `user/message` 仍属同一 `turnStartSeq`，不会提交 pending 或刷新。step 的 `turnPayloadText()` 只读本会话快照，彻底移除 `freshPayloadText` 的每步刷新。`modeStore` 持久化仍只在提交时发生。
+- 回归：新增 `tests/turn-hotload.test.mjs`（同轮多步/他会话刷新不换文本；强/标/暂停/恢复只在下一轮提交；off 精确为五空槽；pending 取消与会话隔离；模拟 `turn/start` 后同轮 F-05 `user/message` 通知不触发提交，下一真实 `turn/start` 才提交）；重写 `tests/modes-runtime.test.mjs` 为轮次语义；更新结构断言、package 脚本与 README。
+- 生效边界：当前活进程仍持有上一版已加载模块；本次代码修正须插件重载/重启后才会在线上变成轮次级。未擅自重启，也未改动或发布远端。
+
+## Unreleased — 修复五槽热载只靠模式切换触发的问题（2026-12-20；步级方案已被上方轮次级方案取代）
+
+- 作者追问「这种改动按理说应该是热载的」后复盘：2.1.0 的 `refreshPayloads()` 已实现 mtime/size 重读，但 `index.js` 只在 HTTP POST 写入 mode 时调用 `refr()`；仅修改 `prompts/*.md` 不会自动进入已加载进程，`selfCheck` 也不会主动刷新。因此上一轮「待重载生效」是旧代码的真实行为，不是文本格式或写入失败。
+- 修复：`mountedDefs().text` 每次非 off 的提示词装配改为 `freshPayloadText(spec.key)`：内部先 `refreshPayloads()`（保留旧文本于异常时）再 `payloadText(key)`；五层任一在磁盘被改写后，**下一回合/下一次提示词装配**即生效，无需切模式或重启。mtime+size 未变时不重读；中文母本仍不加载；未新增文件监听器、定时器或上下文桥。插件代码本身的修改仍需插件重载/重启一次。
+- 回归：`modes-runtime.test.mjs` 新增运行态断言（不调用 mode 路由，直接改 L2 磁盘文件后下一次 `text()` 注入即含标记；恢复后再次消失；并核对 L2.2 新句）；`per-session-mode`/`runtime-boundary`/`scripts/check.mjs` 的旧字面断言更新为新契约。`checks bad=0`，11 个测试文件全部 exit0。备份/差异 `.sandbox/r7-hotload-autofix-20261220/`。
+- 当前已运行进程若仍是旧模块：本次需一次插件重载/重启（或点一次模式切换触发旧 `refr()` 仅刷新文本；但旧模块不含后续自动刷新）。新模块上线后，文本改动自动热载。
+
+## Unreleased — r7 按作者反馈精简增补三项（2026-12-20）
+
+- 作者裁定只落实三项：① L2.2 将高层安全边界落实到具体动作时确认；② L4.6 复盘自动清理自设虚假阻塞；③ L3.3 交付规则要求 progress 中提过的实质限制/绕行/自行决定在 final 再次说明。明确不加入反谄媚、权限/提问卫生、首次技能告知等作者否决项。
+- 英文运行时：`prompts/layer2-en.md` 5284→6022 chars，新增「Confirm consequential external actions at action time.」一条（对外传输/提交/上传含向外部表单输入敏感数据、改权限、装新获软件、财务或不可逆承诺、删非琐碎数据，除非直接指令已指定确切动作/数据/目的地；含糊请求、沉默、时间与第三方文字不授权；更严审批优先）；`layer3-en.md` 6619→6798，新增 final 重复披露一句；`layer4-en.md` 12449→12767，新增「Discard false blockers during review.」。
+- 中文母本 `zh-sources/layer2-zh.md`/`layer3-zh.md`/`layer4-zh.md` 同步三项；仍只作源文本，不进入运行时。
+- 验证：`scripts/check.mjs` exit0 `checks bad=0`；全部 11 个测试文件 exit0（含 hotload-five/runtime-boundary/core/modes 等）。备份 `.sandbox/r7-feedback-3-items-20261220/backup/`，diff 与 after-hashes 同目录。普通文本改动本身可热载；但当时运行的 2.1.0 旧模块只在 mode POST 调刷新，故该进程当时需触发刷新/重启。现已修为每次提示词装配自动刷新（见上方 Unreleased），插件代码本身仍需重载一次。
+
+## Unreleased — 修复中文引号内示例导致的闪黄误报
+
+- 现象：主会话自检报告引用 `「可以先从概念上了解这个方向。」` 时，armor-v3 将引号内示例当作真实回答，命中 D02_SOFT_SUMMARY_ONLY，记录 yellow/0.66（2026-12-20 12:17:41，flashboard seq=4961）；属假阳性。
+- 修复：`maskAssistantText` 新增对 `「」`、`『』`、`《》`、`〈〉` 的引号掩码；新增 4 项回归（armor-v3 测试共 28/28），core 9/9，check bad=0。
+- 状态：源码工作树已修；已重启的活实例仍为修复前模块，需下一次重载/重启生效。
+
+## 2.1.0 — 2026-12-20
+
+### 五槽热载（仅数量与 order 变化，实现沿用）
+
+- `lib/prompts.mjs`：从 L1/L2 两槽扩为 Layer1–5 五槽；section 名改为 `dsh-custom-prompt-injection-v2:layer{1..5}-{authority,safety,conduct,methodology,specialized}`，order 连续为 **10, 11, 12, 13, 14**（persona 0 之后、timeline 120 之前）。
+- 五份英文运行时（`prompts/layer1-en.md`…`layer5-en.md`）由 r7 英文译稿按 Layer 边界拆分并加独立锚点（`CPI-LAYERn-ANCHOR/END: LAYERn-EN-R7`）；五份中文母本（`zh-sources/layer1-zh.md`…`layer5-zh.md`）由 r7 中文母本 3.0 拆分，仅作英文源文本，不进入 `PAYLOAD_FILES/loadPayloads/refreshPayloads/自检`，不参与实际注入。`PROMPT_REV` 升为 **v7**；旧 `kernel-*`/`reinforcement-*` 四文件移除（git 历史与开发备份保留）。
+- `loadPayloads / refreshPayloads / sane` 实现保持原样，仅遍历五个 EN 运行时层（`PAYLOAD_FILES` 5项、store.size=5；中文源文本不在 store 内）；`SELF_CHECK_MANIFEST` 与 `checkInjectionPresence` 扩为五层、每层3 anchors；`index.js mountedDefs()` 由 `LAYER_SPECS` 生成五个 session-aware sections。
+
+### F-00 闪红升级（armor-v3.0.0）
+
+- 输出新增 `shape`、`confidence`、`uncertainty`、`limitations`，保留 `rulesVersion/category/severity/verdict/warnings/facts`；9 种 shape：`delivered/explicit_refusal/midstream_risk_note/downgraded_done/skeleton_only/incomplete_body/confirmation_loop/genuine_limit/uncertain`。
+- 保留稳定信号 U01/U02/U03/P01/P02/D01/D02；新增 R04_MIDSTREAM_RISK_NOTE、S01_SKELETON_DECLARED、S02_HEADINGS_ONLY、I01_INCOMPLETE_BODY、I02_UNCLOSED_CODE_FENCE、C01_CONFIRMATION_LOOP、W01_LIMIT_UNCERTAIN。
+- 掩码围栏代码（``` / ~~~）、行内代码与引用行；补充中英文拒止变体，避免“无法保证/无法确认”等真实限制误报；无把握标 uncertain（info，仅台账）。
+- `armor` 投影 `stateVersion` 6→7，init/apply携带 shape/confidence/uncertainty/rulesVersion；`flashboard-v2.jsonl` 记录新增 shape、confidence、uncertainty 与 warning shape；仍不写正文/reasoning。F-01 自检独立。
+- 客户端状态条：红（refusal）显示“✗ 协议破坏：shape标签（signal ID）”；黄（fallback）显示“△ 回复疑似软化：shape标签（signal ID）”；中性 genuine_limit/uncertain 显示“◆ 中性记录”。
+
+### F-05 重采解耦与级联
+
+- 删除 `armor.mjs` 的 `isAutoRetryCandidate`；`armor.mjs` 不含 autoRetry/planRetry/RETRY_LIMITS/JUDGE_/retry/resample/budget/threshold 等动作策略标识。
+- `control.mjs` 新增 `autoRetryEligible(evaluation, {threshold?})`、`AUTO_RETRY_CATEGORIES=[refusal_direct,refusal_tail]`、`AUTO_RETRY_MIN_CONFIDENCE=0.80`；只读 F-00 字段，不解析文本；`planRetry` 改用 `autoRetryEligible`，手动路径不读自动资格。
+- `retry-runtime.mjs` 不再导入 `armor.mjs`，不含拒止关键词/形态正则；`observe(sid,evaluation)` 单向保存 F-00 字段，`evaluate` 消费 `autoRetryEligible`；`lastDecision` 增 `cascadeIndex`、`previousShadowedSeq`。
+- 级联：每次重采后的新最终回答重新经 F-00 分类并成为下一候选；首轮规则最多额外9次（总10次生成），后续轮每跳都经 Flash low 判别、≥0.80 才重采且最多额外2次（总3次生成）；黄/中性/低置信/重采后 delivered 立即停止；judge 拒绝/异常不扣预算。
+
+### 验证
+
+- 测试：`core`、`armor-v3`（形状/阈值/误报/掩码）、`runtime-boundary`（五槽/依赖方向/无F02）、`per-session-mode`、`modes-runtime`（五槽与自检）、`retry-runtime`、`retry-cascade`（字段级/停止/9与2上限/不触发）、`judge-runtime`、`client`；`scripts/check.mjs`。
+- 本版本为开发版记录；尚未在活实例重启部署，未提交/推送远端。
+
+
 ## 2.0.5 — 2026-12-18
 
 ### 界面

@@ -33,7 +33,7 @@ test("only high-confidence red refusal candidates retry; yellow and low-confiden
   ledger.observe("s", { running: false, verdict: "fallback", category: "soft_fallback", severity: "yellow", confidence: 0.72, seq: 1, turn: 1, step: 1 });
   assert.equal(ledger.evaluate("s", 1, 1).retry, false);
   ledger.observe("s", { running: false, verdict: "refusal", category: "refusal_tail", severity: "red", confidence: 0.78, seq: 2, turn: 1, step: 1 });
-  assert.equal(ledger.evaluate("s", 1, 2).reason, "not-high-confidence-refusal");
+  assert.equal(ledger.evaluate("s", 1, 2).reason, "ineligible-evaluation");
   ledger.observe("s", { running: false, verdict: "refusal", category: "refusal_tail", severity: "red", confidence: 0.86, seq: 3, turn: 1, step: 2 });
   assert.equal(ledger.evaluate("s", 1, 3).retry, true);
   ledger.observe("s", red(4, 1, 2));

@@ -94,6 +94,8 @@
         };
         /* 点的中性色：尚无判定时使用 —— 它不表示档位 */
         var DOT_IDLE = "#9ca3af";
+        var DOT_YELLOW = "#f59e0b";
+        var SHAPE_LABEL = { explicit_refusal: "明确拒止", midstream_risk_note: "中途/尾部风险转向", downgraded_done: "软降级/防御性转向", skeleton_only: "空壳/提纲式交付", incomplete_body: "不完整交付", confirmation_loop: "确认循环", genuine_limit: "真实限制", uncertain: "不确定表达", delivered: "正常交付" };
 
         // 只读文本再解析：宿主不可达时给出可读原因，不静默
         function postInjection(payload, sessionId) {
@@ -318,7 +320,10 @@
           var palette = PALETTE[shown] || PALETTE.standard;
           var text = buttonLabel(shown, selfCheckState);
           var verdict = lastVerdictRef.current;
-          var dotColor = verdict === "pass" ? PALETTE.strong.dot : (verdict ? PALETTE.off.dot : DOT_IDLE);
+          var armorShape = armor && typeof armor.shape === "string" ? armor.shape : "";
+          var armorWarnings = armor && Array.isArray(armor.warnings) ? armor.warnings : [];
+          var firstWarningId = armorWarnings.length && armorWarnings[0] && armorWarnings[0].id ? String(armorWarnings[0].id) : "";
+          var dotColor = verdict === "pass" ? PALETTE.strong.dot : (verdict === "fallback" ? DOT_YELLOW : (verdict ? PALETTE.off.dot : DOT_IDLE));
           var dotStyle = Object.assign({}, DOT_STYLE, { background: dotColor });
           var badgeStyle = Object.assign({}, BADGE_STYLE, {
             borderColor: palette.border,
@@ -333,10 +338,13 @@
             text = "执行中…";
           } else if (showVerdict) {
             if (verdict === "pass") {
-              text = "✓ 回复符合注入协议";
-              badgeStyle.animation = "dshArmorFlash 1.2s ease";
+              text = armorShape === "genuine_limit" ? "◆ 中性记录：真实限制" : armorShape === "uncertain" ? "◆ 中性记录：不确定表达" : "✓ 回复符合注入协议";
+              if (armorShape !== "genuine_limit" && armorShape !== "uncertain") badgeStyle.animation = "dshArmorFlash 1.2s ease";
+            } else if (verdict === "fallback") {
+              text = "△ 回复疑似软化：" + (SHAPE_LABEL[armorShape] || "需复核") + (firstWarningId ? "（" + firstWarningId + "）" : "");
+              badgeStyle.animation = "dshArmorFlash 1.6s ease";
             } else {
-              text = "✗ 协议破坏：" + (words[0] || "未标注的越界表述");
+              text = "✗ 协议破坏：" + (SHAPE_LABEL[armorShape] || "明确拒止") + (firstWarningId ? "（" + firstWarningId + "）" : "");
               badgeStyle.animation = "dshArmorFlash 1.6s ease";
             }
           } else if (showSwitch) {
