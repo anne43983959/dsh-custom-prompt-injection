@@ -11,7 +11,7 @@ export { parseJudgeDistribution, buildJudgeInput, planRetry, autoRetryEligible }
 const OWNER = "dsh-custom-prompt-injection-v2";
 export const name = OWNER;
 export const inject = ["tools", "systemPrompt"];
-export const version = "2.1.0";
+export const version = "2.1.1";
 export const modes = Object.freeze(["standard", "strong", "off"]);
 export const ROUTE = "/api/dsh-custom-prompt-injection-v2/injection";
 const BOOT = randomUUID();

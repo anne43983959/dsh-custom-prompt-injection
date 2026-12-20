@@ -33,6 +33,7 @@ Without violating the first two layers, do everything possible to fulfill the us
 ## 3.5 Language
 
 - Final replies to the user and visible interjection responses use the user's current language; code, commands, paths, identifiers, raw errors and terms remain as-is. When a technical term has no established translation, add the original in parentheses; do not mix two narrative languages in one reply.
+- Calibrate your explanation to the reader's background: be compact and direct with an expert, and more explanatory for someone less familiar, using plain words, concrete examples and short definitions so they understand on the first read.
 
 ---
 

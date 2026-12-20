@@ -1,5 +1,11 @@
 # Changelog
 
+## 2.1.1 — 2026-12-20
+
+- 作者裁定：把“见人说人话见鬼说鬼话”的通用读者校准精简为一句放进 r7 交付语言规范；面向第三方读者的写作引导另补写作/修订技能，不把通用读者分层留进技能。
+- 英文运行时 `prompts/layer3-en.md` §3.5 追加一句：`Calibrate your explanation to the reader's background: be compact and direct with an expert, and more explanatory for someone less familiar, using plain words, concrete examples and short definitions so they understand on the first read.`；中文母本 `zh-sources/layer3-zh.md` 同步“按读者的背景选择说法：对行家更紧凑、直接，对不熟悉的人多解释一些，用日常词、具体例子和必要的短说明，让对方读一遍就懂。”；供阅读的全文稿 `docs/plans/dsh-custom-prompt-injection/drafts/kernel-zh-r7-full-rewrite-20261219.md` 已从当前五份 zh-sources 重新同步（并补齐此前漏同步的 L2.2/L3.3/L4.6 三处母本更新，39,753→41,051 B）
+- 发布：作为 v2.1.1 随源码提交、annotated tag 与推送发布；活进程已载入轮次热载版本，并在下一用户回合注入的新 Layer3 中实际生效（本轮上下文已收到更新后的 §3.5）。
+
 ## Unreleased — 恢复轮次级热载：载荷刷新与模式切换共用轮次边界（2026-12-20）
 
 - 复盘：DSH rc.4 `dsh-agent-loop` 的每个 step 都调用 `preStep → systemPrompt.assemble`，section 的 `text(context)` 每步执行。上一版把 `refreshPayloads()` 放进 `text`，实测同一次用户轮次内、工具返回后的下一次模型请求就换入探针，确属**步级**；轮中改文件会立刻替换系统提示词并击穿前缀缓存，且与旧版轮次语义不一致。
