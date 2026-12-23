@@ -1,0 +1,789 @@
+{
+  "schema": "re-tool-catalog/1",
+  "updated": "2026-12-21",
+  "notes": [
+    "Catalog only: no third-party binaries, drivers, installers, packages or payloads are bundled.",
+    "Absence in PATH is informational. GUI-only tools need manual confirmation.",
+    "Exact flags, version support and licensing vary; read each tool official docs before use."
+  ],
+  "tools": [
+    {
+      "name": "python",
+      "category": "foundation",
+      "priority": "required",
+      "role": "运行本技能工具包；3.10+ 由现场核对",
+      "detect": {
+        "commands": [
+          "python",
+          "python3"
+        ]
+      },
+      "version_args": [
+        "--version"
+      ]
+    },
+    {
+      "name": "node",
+      "category": "foundation",
+      "priority": "optional",
+      "role": "分析 JavaScript/Electron/Node 包与运行辅助脚本",
+      "detect": {
+        "commands": [
+          "node"
+        ]
+      },
+      "version_args": [
+        "--version"
+      ]
+    },
+    {
+      "name": "git",
+      "category": "foundation",
+      "priority": "recommended",
+      "role": "只读对照开源实现、固定版本与许可证；不用于改动目标",
+      "detect": {
+        "commands": [
+          "git"
+        ]
+      },
+      "version_args": [
+        "--version"
+      ]
+    },
+    {
+      "name": "file",
+      "category": "triage-static",
+      "priority": "core",
+      "role": "魔数/容器/架构初判",
+      "detect": {
+        "commands": [
+          "file"
+        ]
+      },
+      "version_args": [
+        "--version"
+      ]
+    },
+    {
+      "name": "strings",
+      "category": "triage-static",
+      "priority": "core",
+      "role": "可打印字符串初筛；须与编码/运行时解密互证",
+      "detect": {
+        "commands": [
+          "strings"
+        ]
+      },
+      "version_args": [
+        "--version"
+      ]
+    },
+    {
+      "name": "DIE / diec",
+      "category": "triage-static",
+      "priority": "recommended",
+      "role": "打包器、编译器、保护器特征初筛；结果不是定论",
+      "detect": {
+        "commands": [
+          "diec",
+          "diec.exe"
+        ]
+      },
+      "version_args": [
+        "--version"
+      ]
+    },
+    {
+      "name": "rabin2",
+      "category": "triage-static",
+      "priority": "recommended",
+      "role": "节、导入导出、入口点与二进制元数据",
+      "detect": {
+        "commands": [
+          "rabin2"
+        ]
+      },
+      "version_args": [
+        "-v"
+      ]
+    },
+    {
+      "name": "objdump",
+      "category": "triage-static",
+      "priority": "recommended",
+      "role": "反汇编/节与重定位基础视图（binutils）",
+      "detect": {
+        "commands": [
+          "objdump"
+        ]
+      },
+      "version_args": [
+        "--version"
+      ]
+    },
+    {
+      "name": "readelf",
+      "category": "triage-static",
+      "priority": "recommended",
+      "role": "ELF 头、节、段、动态依赖",
+      "detect": {
+        "commands": [
+          "readelf"
+        ]
+      },
+      "version_args": [
+        "--version"
+      ]
+    },
+    {
+      "name": "otool",
+      "category": "triage-static",
+      "priority": "specialized",
+      "role": "Mach-O 头、加载命令、链接库",
+      "detect": {
+        "commands": [
+          "otool"
+        ]
+      }
+    },
+    {
+      "name": "nm",
+      "category": "triage-static",
+      "priority": "optional",
+      "role": "符号表视图",
+      "detect": {
+        "commands": [
+          "nm"
+        ]
+      },
+      "version_args": [
+        "--version"
+      ]
+    },
+    {
+      "name": "dumpbin",
+      "category": "triage-static",
+      "priority": "optional",
+      "role": "Windows PE 头/导入导出（VS 工具链）",
+      "detect": {
+        "commands": [
+          "dumpbin",
+          "dumpbin.exe"
+        ]
+      }
+    },
+    {
+      "name": "upx",
+      "category": "triage-static",
+      "priority": "specialized",
+      "role": "识别/还原标准 UPX 样本；魔改/多层壳不能假定可用",
+      "detect": {
+        "commands": [
+          "upx",
+          "upx.exe"
+        ]
+      },
+      "version_args": [
+        "--version"
+      ]
+    },
+    {
+      "name": "binwalk",
+      "category": "triage-static",
+      "priority": "specialized",
+      "role": "固件/嵌入文件系统与容器识别",
+      "detect": {
+        "commands": [
+          "binwalk"
+        ]
+      },
+      "version_args": [
+        "--version"
+      ]
+    },
+    {
+      "name": "YARA",
+      "category": "triage-static",
+      "priority": "specialized",
+      "role": "已知家族/结构特征匹配；需可信规则并人工复核命中",
+      "detect": {
+        "commands": [
+          "yara",
+          "yara64"
+        ]
+      },
+      "version_args": [
+        "--version"
+      ]
+    },
+    {
+      "name": "Ghidra",
+      "category": "disassembly-debug",
+      "priority": "recommended",
+      "role": "开源反汇编/反编译；可用 analyzeHeadless 批处理",
+      "detect": {
+        "commands": [
+          "analyzeHeadless",
+          "ghidra"
+        ]
+      }
+    },
+    {
+      "name": "IDA Pro",
+      "category": "disassembly-debug",
+      "priority": "specialized",
+      "role": "商业交互反汇编/反编译；也可用 Ghidra 等替代",
+      "detect": {
+        "commands": [
+          "ida64",
+          "idat64",
+          "ida"
+        ]
+      }
+    },
+    {
+      "name": "radare2",
+      "category": "disassembly-debug",
+      "priority": "optional",
+      "role": "命令行分析/脚本视图",
+      "detect": {
+        "commands": [
+          "radare2",
+          "r2"
+        ]
+      },
+      "version_args": [
+        "-v"
+      ]
+    },
+    {
+      "name": "rizin",
+      "category": "disassembly-debug",
+      "priority": "optional",
+      "role": "radare2 系开源分支",
+      "detect": {
+        "commands": [
+          "rizin",
+          "rz-bin"
+        ]
+      },
+      "version_args": [
+        "-v"
+      ]
+    },
+    {
+      "name": "x64dbg",
+      "category": "disassembly-debug",
+      "priority": "specialized",
+      "role": "Windows 用户态调试器；建议只在隔离 VM 对授权样本用",
+      "detect": {
+        "commands": [
+          "x64dbg",
+          "x64dbg.exe",
+          "x32dbg",
+          "x32dbg.exe"
+        ]
+      }
+    },
+    {
+      "name": "WinDbg / kd",
+      "category": "disassembly-debug",
+      "priority": "specialized",
+      "role": "Windows 用户态/内核调试、转储分析",
+      "detect": {
+        "commands": [
+          "windbg",
+          "windbgx",
+          "cdb",
+          "kd",
+          "kd.exe"
+        ]
+      }
+    },
+    {
+      "name": "gdb",
+      "category": "disassembly-debug",
+      "priority": "optional",
+      "role": "Linux/ELF 调试",
+      "detect": {
+        "commands": [
+          "gdb"
+        ]
+      },
+      "version_args": [
+        "--version"
+      ]
+    },
+    {
+      "name": "lldb",
+      "category": "disassembly-debug",
+      "priority": "optional",
+      "role": "LLVM 调试器",
+      "detect": {
+        "commands": [
+          "lldb"
+        ]
+      },
+      "version_args": [
+        "--version"
+      ]
+    },
+    {
+      "name": "rr",
+      "category": "disassembly-debug",
+      "priority": "specialized",
+      "role": "Linux 可逆执行录制/重放",
+      "detect": {
+        "commands": [
+          "rr"
+        ]
+      }
+    },
+    {
+      "name": "QEMU",
+      "category": "disassembly-debug",
+      "priority": "specialized",
+      "role": "跨架构用户态/系统仿真，支持受控固件/内核分析",
+      "detect": {
+        "commands": [
+          "qemu-system-x86_64",
+          "qemu-aarch64"
+        ]
+      },
+      "version_args": [
+        "--version"
+      ]
+    },
+    {
+      "name": "Frida",
+      "category": "dynamic-instrumentation",
+      "priority": "recommended",
+      "role": "授权环境内动态插桩/调用追踪；frida-trace/frida-ps 随附",
+      "detect": {
+        "commands": [
+          "frida",
+          "frida-trace",
+          "frida-ps"
+        ]
+      },
+      "version_args": [
+        "--version"
+      ]
+    },
+    {
+      "name": "ADB",
+      "category": "dynamic-instrumentation",
+      "priority": "specialized",
+      "role": "Android 调试桥；仅用于自有/授权测试设备",
+      "detect": {
+        "commands": [
+          "adb"
+        ]
+      },
+      "version_args": [
+        "version"
+      ]
+    },
+    {
+      "name": "Wireshark / tshark",
+      "category": "protocol-forensics",
+      "priority": "recommended",
+      "role": "抓包与协议字段核验；tshark 为 CLI",
+      "detect": {
+        "commands": [
+          "tshark",
+          "dumpcap"
+        ]
+      },
+      "version_args": [
+        "--version"
+      ]
+    },
+    {
+      "name": "mitmproxy / tcpdump",
+      "category": "protocol-forensics",
+      "priority": "optional",
+      "role": "授权流量代理抓包/原始包对照；按网络能力二选一",
+      "detect": {
+        "commands": [
+          "mitmproxy",
+          "mitmdump",
+          "tcpdump"
+        ]
+      },
+      "version_args": [
+        "--version"
+      ]
+    },
+    {
+      "name": "strace / ltrace",
+      "category": "dynamic-instrumentation",
+      "priority": "optional",
+      "role": "Linux 系统调用/库调用观测；注意性能开销",
+      "detect": {
+        "commands": [
+          "strace",
+          "ltrace"
+        ]
+      }
+    },
+    {
+      "name": "Sysinternals Procmon/ProcExp/ProcDump",
+      "category": "dynamic-instrumentation",
+      "priority": "recommended",
+      "role": "Windows 文件/注册表/进程观测与转储；需接受 EULA 并只在隔离环境运行",
+      "detect": {
+        "commands": [
+          "procmon",
+          "procexp",
+          "procdump",
+          "Procmon64",
+          "Procmon64.exe",
+          "procexp64.exe",
+          "procdump64.exe"
+        ]
+      }
+    },
+    {
+      "name": "Sysmon",
+      "category": "dynamic-instrumentation",
+      "priority": "specialized",
+      "role": "Windows 事件遥测/文件删除留底；安装驱动与配置需授权实验台",
+      "detect": {
+        "commands": [
+          "sysmon",
+          "sysmon64",
+          "Sysmon64.exe"
+        ]
+      }
+    },
+    {
+      "name": "MemProcFS",
+      "category": "dynamic-instrumentation",
+      "priority": "specialized",
+      "role": "内存取证/页表重组；与 Volatility 互补",
+      "detect": {
+        "commands": [
+          "memprocfs",
+          "MemProcFS",
+          "MemProcFS.exe",
+          "vmm"
+        ]
+      }
+    },
+    {
+      "name": "Volatility 3",
+      "category": "dynamic-instrumentation",
+      "priority": "specialized",
+      "role": "内存镜像离线分析；需匹配符号表",
+      "detect": {
+        "commands": [
+          "vol",
+          "vol.py",
+          "volatility3"
+        ]
+      }
+    },
+    {
+      "name": "VMware vmrun",
+      "category": "dynamic-instrumentation",
+      "priority": "specialized",
+      "role": "受控虚拟机启停/快照；仅在授权实验台使用",
+      "detect": {
+        "commands": [
+          "vmrun",
+          "vmrun.exe"
+        ]
+      }
+    },
+    {
+      "name": "HyperDbg",
+      "category": "disassembly-debug",
+      "priority": "specialized",
+      "role": "虚拟化辅助调试/EPT 监控方向；不是通用入门前置，需匹配 CPU/固件并核对版本",
+      "detect": {
+        "commands": [
+          "hyperdbg-cli",
+          "hyperdbg"
+        ]
+      }
+    },
+    {
+      "name": "JADX",
+      "category": "mobile-managed",
+      "priority": "recommended",
+      "role": "Android dex→Java 反编译",
+      "detect": {
+        "commands": [
+          "jadx",
+          "jadx.bat"
+        ]
+      },
+      "version_args": [
+        "--version"
+      ]
+    },
+    {
+      "name": "apktool",
+      "category": "mobile-managed",
+      "priority": "recommended",
+      "role": "APK 资源/Manifest/smali 解包与回包；修改需授权与重签",
+      "detect": {
+        "commands": [
+          "apktool",
+          "apktool.bat"
+        ]
+      },
+      "version_args": [
+        "--version"
+      ]
+    },
+    {
+      "name": "baksmali / smali",
+      "category": "mobile-managed",
+      "priority": "optional",
+      "role": "DEX→smali / 回汇编",
+      "detect": {
+        "commands": [
+          "baksmali",
+          "smali"
+        ]
+      }
+    },
+    {
+      "name": "aapt / aapt2",
+      "category": "mobile-managed",
+      "priority": "optional",
+      "role": "AndroidManifest/资源表结构化查看",
+      "detect": {
+        "commands": [
+          "aapt",
+          "aapt2"
+        ]
+      }
+    },
+    {
+      "name": "ILSpy CLI",
+      "category": "mobile-managed",
+      "priority": "specialized",
+      "role": ".NET 反编译（ilspycmd）；依赖已安装 .NET 运行时",
+      "detect": {
+        "commands": [
+          "ilspycmd"
+        ]
+      }
+    },
+    {
+      "name": ".NET SDK",
+      "category": "mobile-managed",
+      "priority": "optional",
+      "role": "构建分析辅助程序、查看 .NET 程序集元数据",
+      "detect": {
+        "commands": [
+          "dotnet"
+        ]
+      },
+      "version_args": [
+        "--version"
+      ]
+    },
+    {
+      "name": "dnSpy / dnSpyEx",
+      "category": "mobile-managed",
+      "priority": "optional",
+      "role": ".NET 调试/反编译 GUI；人工确认",
+      "detect": {
+        "commands": [
+          "dnSpy",
+          "dnSpyEx",
+          "dnSpy.exe"
+        ]
+      }
+    },
+    {
+      "name": "Mergen",
+      "category": "disassembly-debug",
+      "priority": "optional",
+      "role": "帖中静态提升/轨迹辅助等去虚拟化研究方向；仅当任务确实需要且来源可信时评估，不作为通用必备",
+      "detect": {
+        "commands": []
+      },
+      "note": "相关插件/封装多为研究性实现，不由本技能打包或默认推荐；官方来源、版本与许可须自行核对"
+    },
+    {
+      "name": "IG5（dsh-infinite-gen-5）",
+      "category": "disassembly-debug",
+      "priority": "optional",
+      "role": "Windows x64 集成逆向工作台：Ghidra/x64dbg/Unicorn、静态/动态取证、Electron 进程链观测；可选重型后端，不是通用必备",
+      "detect": {
+        "commands": []
+      },
+      "note": "2026-12-21 静态核对到 v1.6.3；完整能力依赖官方完整包，GitHub 源码克隆不是可直接安装的发行物；CC-BY-NC-SA-4.0（非商业、相同方式共享）；原生后端以 Windows 为主，其他宿主及强保护/自动恢复范围按该版本限制核对；不随本技能打包，不默认启用 Full-Auto"
+    },
+    {
+      "name": "Python: pefile",
+      "category": "python-libraries",
+      "priority": "recommended",
+      "role": "PE 结构与节表解析",
+      "detect": {
+        "python_modules": [
+          "pefile"
+        ]
+      }
+    },
+    {
+      "name": "Python: pyelftools",
+      "category": "python-libraries",
+      "priority": "optional",
+      "role": "ELF 结构解析",
+      "detect": {
+        "python_modules": [
+          "elftools"
+        ]
+      }
+    },
+    {
+      "name": "Python: capstone",
+      "category": "python-libraries",
+      "priority": "recommended",
+      "role": "程序化反汇编与指令分类",
+      "detect": {
+        "python_modules": [
+          "capstone"
+        ]
+      }
+    },
+    {
+      "name": "Python: keystone",
+      "category": "python-libraries",
+      "priority": "optional",
+      "role": "汇编到机器码（测试/仿真辅助）",
+      "detect": {
+        "python_modules": [
+          "keystone"
+        ]
+      }
+    },
+    {
+      "name": "Python: unicorn",
+      "category": "python-libraries",
+      "priority": "recommended",
+      "role": "CPU 指令仿真，适合隔离重放与指令级验证",
+      "detect": {
+        "python_modules": [
+          "unicorn"
+        ]
+      }
+    },
+    {
+      "name": "Python: qiling",
+      "category": "python-libraries",
+      "priority": "specialized",
+      "role": "带系统环境的高层仿真框架",
+      "detect": {
+        "python_modules": [
+          "qiling"
+        ]
+      }
+    },
+    {
+      "name": "Python: angr",
+      "category": "python-libraries",
+      "priority": "specialized",
+      "role": "符号执行/程序分析研究；有状态爆炸与精度边界",
+      "detect": {
+        "python_modules": [
+          "angr"
+        ]
+      }
+    },
+    {
+      "name": "Python: triton",
+      "category": "python-libraries",
+      "priority": "specialized",
+      "role": "动态符号执行/污点分析方向，常用于研究去虚拟化",
+      "detect": {
+        "python_modules": [
+          "triton"
+        ]
+      }
+    },
+    {
+      "name": "Python: LIEF",
+      "category": "python-libraries",
+      "priority": "specialized",
+      "role": "二进制格式读写/变换，修改前必须备份并验证",
+      "detect": {
+        "python_modules": [
+          "lief"
+        ]
+      }
+    },
+    {
+      "name": "Python: z3-solver",
+      "category": "python-libraries",
+      "priority": "specialized",
+      "role": "约束求解/表达式化简辅助",
+      "detect": {
+        "python_modules": [
+          "z3"
+        ]
+      }
+    },
+    {
+      "name": "Python: r2pipe",
+      "category": "python-libraries",
+      "priority": "optional",
+      "role": "脚本驱动 radare2/rizin",
+      "detect": {
+        "python_modules": [
+          "r2pipe"
+        ]
+      }
+    },
+    {
+      "name": "Python: frida",
+      "category": "python-libraries",
+      "priority": "optional",
+      "role": "Frida Python 绑定/脚本编排",
+      "detect": {
+        "python_modules": [
+          "frida"
+        ]
+      }
+    },
+    {
+      "name": "Python: yara-python",
+      "category": "python-libraries",
+      "priority": "optional",
+      "role": "YARA 规则匹配 API",
+      "detect": {
+        "python_modules": [
+          "yara"
+        ]
+      }
+    },
+    {
+      "name": "Python: construct",
+      "category": "python-libraries",
+      "priority": "optional",
+      "role": "声明式二进制协议/格式建模与重建",
+      "detect": {
+        "python_modules": [
+          "construct"
+        ]
+      }
+    },
+    {
+      "name": "Python: minidump",
+      "category": "python-libraries",
+      "priority": "specialized",
+      "role": "解析 Windows minidump 的用户态结构",
+      "detect": {
+        "python_modules": [
+          "minidump"
+        ]
+      }
+    }
+  ]
+}

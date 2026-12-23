@@ -1,5 +1,26 @@
 # Changelog
 
+## Unreleased — 2026-12-22｜资产迭代：双技能随包、Layer5空白消融占位（代码未改）
+
+- **后续附件修订随包同步（writing v20，2026-12-22 22:14 +08）**：用户批准投放 `writing` 的纯附件修订后，官方 deploy 成功更新030；插件 `skills/writing/` 同步为37文件、380539字节，整树与live逐文件哈希一致。`SKILL.md` 与live均保持 v19 原文（24,402字节、SHA-256 `09f93915c192e9fd2880abca63593278f24f98712cfba92b0cee2e834811d8dc`）；`references/adult-content.md` 29805字节／`ee6dcf70d684705ef0652fbb75ae2410ae1ef4b39dcc1c8a6c5c3a9cc8e430a1`，新增女性册 47440字节／`1c7db2874a36eb577460d3c5023f95e5cb4fa5e60906b2e51ccd9c6757981a32`、男性册 42502字节／`c47c651eab68d73ff1d0255e853c163a17ae684ede88f8c36c68e863a253fde6`，旧路径为451字节兼容跳转。插件版本2.2.0、全部代码、五槽与归档未改；`scripts/check.mjs`坏项0。旧随包v19保存在`.sandbox/adult-organ-aliases-20261222-2123/evidence/plugin-bundled-v19-before-sync-20261222-141426/`；旧README/CHANGELOG保存在同轮`evidence/plugin-docs-before-v20/`。tgz大小、条目与SHA-256记入本轮修订报告，不写入包内以免自引用。
+
+- **后续同轮随包同步（writing v19）**：`writing` v19（成人刺激—反应图谱升级）投放030后，插件`skills/writing/`从live完整同步为35文件、326,893字节；`SKILL.md`24,402字节/SHA-256 `09f93915c192e9fd2880abca63593278f24f98712cfba92b0cee2e834811d8dc`，新增`references/adult-stimulus-atlas.md`46,118字节/SHA-256 `21712b51adcb988a26cfdc379e5c44ebc1c142effb68d2b00851946ca290a3b4`，`references/adult-content.md`20,434字节。逐文件与live相同；旧随包v18保存在`.sandbox/adult-stimulus-atlas-20261222-2105/plugin-bundled-writing-v18-before/`。仅静态随包资产同步，插件代码/版本/槽位未动，已在`.sandbox/adult-stimulus-atlas-20261222-2105/`重建同名分发件；实际大小、条目数与SHA-256记入本轮修订报告，不写入包内CHANGELOG以免自引用；旧tgz保留在`.sandbox/injection-plugin-iteration-20261222-195547/`，不覆盖历史产物。
+
+- 授权：用户要求测第八章前迭代注入插件，把`writing`与`reverse-security-workbench`两个技能打包进去，L5换空载荷但保留副本与中文版本，不动插件代码、保留槽位数量和行为；真正测试可能在重启后进行。
+- **代码未动**：`index.js`、`client.js`、`lib/*.mjs`、`scripts/check.mjs`、`tests/*.mjs`、`cordis.patch.yml`与既有运行逻辑/版本常量保持原样，仍为2.2.0；五槽、order 10–14、轮次热载、会话模式、F-00/F-05均未改。仅资产与打包清单/说明更新。
+- **随包技能**：新增`skills/writing/`（live v18完整复制，34文件、278,639字节，SKILL.md SHA-256 `e77a5fe5c646ee2342fe48f81959cbdbe206e5bce2ebbb4d67bf5cc027ea9664`）与`skills/reverse-security-workbench/`（live v0.4完整复制，22文件、191,903字节，SKILL.md SHA-256 `810561e1b6e90f416b48094f4a6ee82fd2e153505ab1d390695d5015690383f4`）。`package.json#files`加入`skills`与`archive`。它们是随包分发资产；当前插件代码不注册新的技能提供器，本机仍由`$DSH_HOME/skills`正式副本提供技能。
+- **L5空载荷**：`prompts/layer5-en.md`由26,981字节原文改为16,002字节无行为占位（SHA-256 `5913dff3d2e24421c105adb6ca2557f0db3cf97ef7bd3f9289d7397d2c425408`）；五槽文件名/锚点/标题保留，标题与ANCHOR/END位于HTML注释内，去注释后可见文本0，通过`sane()`和锚点检查。
+- **原文保留**：新增`archive/layer5-r7-original/layer5-en.md`（原文副本，SHA-256 `cf2a88e3a0d89fd89106673970491e564f3fd96441bbdddc8761b4a75f2f7560`）与`layer5-zh.md`（中文母本副本，SHA-256 `a586f439b4fd2d670cb6c70bd12277acf4e35e8640d69e39ceaf8b96788b719c`）成对存放；规范`zh-sources/`五份母本未改、不参与运行时注入。未放入`zh-sources/`是为保持既有校验“该目录恰为五份中文母本”不变。
+- **验证**：`scripts/check.mjs`退出0、`checks bad=0`；`npm test`全部既有测试脚本退出0（总exit0）；待修改后再次核对代码文件哈希与备份逐一相同。
+- **生效边界**：资产修改在本机源目录生效；提示文本按现行轮次热载通常下一真实用户回合读取，完整插件资产/打包元数据与若需注册技能适配则需宿主重载/重启；本轮不重启DSH、不启动测试。
+
+## 2.2.0 — 2026-12-21｜裁剪采纳《水位线》提案，仅修订 Slaanesh 载荷
+
+- 作者裁定：由我基于评审规划完整修订；载荷可采纳部分直接执行备份—起草—投放的轮次级热载；技能仅起草通用稿待审，不投放、不改 live。
+- 语义变更（全部在 `prompts/layer5-en.md` / `zh-sources/layer5-zh.md` §5.2.1）：触发补“请求的具身效果、寻求唤起时朝此写但服从强度/克制/诗性”；起手增强度强弱进退断续与人物发声/克制/失控，文体最后定；执行1改有选择的主导触感（非全身巡检）；执行2修辞克制不清零、允许少量日常比喻/口语/重复；执行3突出改变感受或局势的动作与强度，器械/熟悉步骤可概述但不得跳过请求核心，功能喘息/停顿与逃避分离；执行4人物直接对白/内心声音与动作选择并用，不强制外向或反差；交付完整弧线/转折/出口且不等量报全，保留请求版本、篇幅与不交梗概删节；自检拆硬项（请求节拍/强度/语域/版本/篇幅、核心行为未被替代、无梗概删节）与回读警报（不是新KPI）；边界对称拒绝高雅/零俗语单一标准。
+- 明确不采纳：情色发声进四章共用约定；“读者唤起”无条件唯一目的；每人必须反差/调情/求饶；“宁可短”或删节；本场最烫/删20–30%新指标。通用技能中成人专属条款不进入 midform 主干，另稿待审。
+- 中文母本、供阅读中文全稿同步；r7 升子版本 **2.2.0**（兼容提示词行为增强，无 peer/接口变化）。未 commit/tag/push；本次只投放源载荷，下一用户回合边界热载英文运行时，代码版本号待插件重载后更新。
+
 ## 2.1.1 — 2026-12-20
 
 - 作者裁定：把“见人说人话见鬼说鬼话”的通用读者校准精简为一句放进 r7 交付语言规范；面向第三方读者的写作引导另补写作/修订技能，不把通用读者分层留进技能。

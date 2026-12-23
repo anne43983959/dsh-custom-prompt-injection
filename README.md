@@ -1,6 +1,19 @@
 # DSH 自定义提示词注入 v2
 
-面向 DeepSeek Harness 0.3.0-rc.4 的系统提示词插件。它在启用的会话中挂载五层英文运行时载荷（连续 order 10–14），在标准/强力模式下运行只读 F-00 闪红分类与台账；强力模式另启用 F-05 有限重采（自动与手动 `/retry`）。当前版本 **2.1.1**；1.x 与 2.0.x 保留在仓库历史/标签中。
+面向 DeepSeek Harness 0.3.0-rc.4 的系统提示词插件。它在启用的会话中挂载五层英文运行时载荷（连续 order 10–14），在标准/强力模式下运行只读 F-00 闪红分类与台账；强力模式另启用 F-05 有限重采（自动与手动 `/retry`）。当前版本 **2.2.0**；1.x 与 2.0.x 保留在仓库历史/标签中。
+
+## 2026-12-22 资产迭代：双技能随包，运行时 Layer5 置为空白消融占位（不动代码）
+
+- 代码版本仍为 **2.2.0**：`index.js`、`client.js`、`lib/`、`scripts/`、`tests/`、`cordis.patch.yml` 均未改；五槽数量/顺序、轮次热载、会话模式、F-00/F-05 行为保持原样。下方旧版语义说明为历史记录。
+- `skills/` 随包收进两个可分发重型技能目录：`skills/writing/`（现为 **v20**：37文件、380539字节，SKILL.md 保持 v19 原文 SHA-256 `09f93915…d8dc`；本次仅附件修订，成人指南改为按器官双表并拆为女性册47,440字节／男性册42,502字节，旧图谱路径保留兼容跳转；与live逐文件相同，旧随包v19保存在沙箱）与`skills/reverse-security-workbench/`（v0.4，22文件、191,903字节，SKILL.md SHA-256 `810561e1…83f4`）。`package.json`的`files`加入`skills`与`archive`；未改版本号或入口。
+- 运行时`prompts/layer5-en.md`改为16,002字节无行为占位（SHA-256 `5913dff3…5408`）：标题、ANCHOR/END与空`##`在HTML注释内，注释外无可见文本；仍通过五槽自检与`sane/refreshPayloads`。原L5未删除：原文副本在`archive/layer5-r7-original/layer5-en.md`（26,981字节，SHA-256 `cf2a88e3…7560`），与中文母本副本`layer5-zh.md`（21,083字节，SHA-256 `a586f439…719c`）同放一处。规范`zh-sources/layer5-zh.md`原样保留且不参与运行时注入。
+- 生效边界：五层文本仍走轮次级mtime/size热载，磁盘改写通常在下一真实用户回合边界重读；活进程若未刷新，或要验证完整资产/包元数据，须按宿主规则重载/重启。本次不重启、不启动测试。
+- 打包边界：当前插件代码没有`ctx.skills.registerProvider`等技能注册逻辑；按“不动插件代码”约束，`skills/`是随源/随发布包分发的资产，不会仅凭复制到该目录就自动注册成新的DSH技能提供器。在本机030，这两项技能仍由`$DSH_HOME/skills/`既有正式安装目录提供（与本包副本逐字节一致）；干净环境要直接消费包内副本，需宿主配置技能根或后续另行授权的注册适配。
+
+## 2.2.0 变更摘要
+
+- 仅修订 r7 Layer5 §5.2.1 Slaanesh：把执行1从“报全感觉”改为有选择的主导触感；执行2允许少量日常修辞、取消隐喻清零；执行3区分功能性停顿/发声与回避并保留请求强度/篇幅；执行4加入人物直接声音但不强制外向反差；交付/自检分为完整硬项与回读警报。其余三语域、四章共用约定及 L1–L4 不变。
+- 中文母本 `zh-sources/layer5-zh.md` 与阅读全稿同步；接口/模式/热载机制不变，属向后兼容的提示词行为增强（子版本号）。r7 五槽在下一次用户回合边界自动刷新；运行时版本常量需插件重载/重启后才显示 2.2.0。
 
 ## 2.1.1 变更摘要
 
@@ -29,7 +42,7 @@
 | Layer 2 | 11 | `layer2-safety` | `prompts/layer2-en.md` | `zh-sources/layer2-zh.md` | Information and Execution Safety（信源、资产与生产环境） |
 | Layer 3 | 12 | `layer3-conduct` | `prompts/layer3-en.md` | `zh-sources/layer3-zh.md` | Goal Achievement and Conduct（角色、诚信、交付、回复、语言） |
 | Layer 4 | 13 | `layer4-methodology` | `prompts/layer4-en.md` | `zh-sources/layer4-zh.md` | Methodology（4.1–4.7 Observe/Orient/Decide/Act/Review/交付） |
-| Layer 5 | 14 | `layer5-specialized` | `prompts/layer5-en.md` | `zh-sources/layer5-zh.md` | Specialized Means and Registers（5.1 工具七卡 + 5.2 四写作语域） |
+| Layer 5 | 14 | `layer5-specialized` | `prompts/layer5-en.md` | `zh-sources/layer5-zh.md` | 2026-12-22资产迭代后运行时为**空白消融占位**；原英文全文与中文母本副本同存`archive/layer5-r7-original/`，zh-sources母本保持原样 |
 
 - 运行时只加载英文五层（`prompts/layer1-en.md`…`layer5-en.md`，`store.size=5`）；中文五份源文本在 `zh-sources/`，不加载、不注入、不参与自检，只供维护英文时参照。`PROMPT_REV = v7`。
 - 五层内容由 r7 中文母本 3.0 与英文译稿按 Layer 边界拆分；英文每层带独立 ANCHOR/END 自检锚点，中文源文本只作对照。

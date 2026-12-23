@@ -1,6 +1,6 @@
 {
   "name": "dsh-custom-prompt-injection-v2",
-  "version": "2.1.1",
+  "version": "2.2.0",
   "description": "DSH 自定义提示词注入 v2：五槽可热载静态载荷（orders 10–14）、F-00 armor-v3 只读闪红分类/台账、强力模式 F-05 重采（仅消费 F-00 字段）与手动 /retry；不向上下文追加尾锚或告警。",
   "type": "module",
   "main": "./index.js",
@@ -20,7 +20,9 @@
     "README.md",
     "CHANGELOG.md",
     "LICENSE",
-    "zh-sources"
+    "zh-sources",
+    "skills",
+    "archive"
   ],
   "scripts": {
     "check": "node scripts/check.mjs",

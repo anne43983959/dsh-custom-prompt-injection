@@ -9,8 +9,8 @@ const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 const read = (rel) => readFileSync(join(root, rel), "utf8");
 const indexSource = read("index.js"); const armorSource = read("lib/armor.mjs"); const retrySource = read("lib/retry-runtime.mjs"); const controlSource = read("lib/control.mjs"); const promptsSource = read("lib/prompts.mjs");
 const pkg = JSON.parse(read("package.json"));
-test("2.1.1 exports keep F-05 retry/judge policy and armor projection; F-02 bridge APIs gone", () => {
-  assert.equal(pkg.version, "2.1.1"); assert.equal(plugin.version, "2.1.1"); assert.equal(PROMPT_REV, "v7");
+test("2.2.0 exports keep F-05 retry/judge policy and armor projection; F-02 bridge APIs gone", () => {
+  assert.equal(pkg.version, "2.2.0"); assert.equal(plugin.version, "2.2.0"); assert.equal(PROMPT_REV, "v7");
   for (const name of ["planRetry", "autoRetryEligible", "buildJudgeInput", "parseJudgeDistribution", "armorProjectionApply", "apply", "ROUTE", "modes", "name", "inject", "installTestHooks", "version"]) assert.equal(typeof plugin[name], "function" === typeof plugin[name] ? "function" : typeof plugin[name], name);
   for (const removed of ["advanceBridge", "renderPendingBridge", "buildMilestoneBridge"]) assert.equal(removed in plugin, false, removed);
 });
