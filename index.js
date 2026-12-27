@@ -11,7 +11,7 @@ export { parseJudgeDistribution, buildJudgeInput, planRetry, autoRetryEligible }
 const OWNER = "dsh-custom-prompt-injection-v2";
 export const name = OWNER;
 export const inject = ["tools", "systemPrompt"];
-export const version = "2.2.1";
+export const version = "2.2.2";
 export const modes = Object.freeze(["standard", "strong", "off"]);
 /** F-05 writes require an active green/strong turn without a pending switch to blue/red. Mode payloads remain turn-level; retry safety follows the target immediately. */
 export function retryWritePermitted(committedMode, pendingMode = null) {

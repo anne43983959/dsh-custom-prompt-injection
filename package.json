@@ -1,6 +1,6 @@
 {
   "name": "dsh-custom-prompt-injection-v2",
-  "version": "2.2.1",
+  "version": "2.2.2",
   "description": "DSH 自定义提示词注入 v2：五槽可热载静态载荷（orders 10–14）、F-00 armor-v3 只读闪红分类/台账；F-05 重采仅在绿档强力模式且无待生效蓝/红切换时允许（蓝/红立即硬关闭重采，含待切与异步判别回程检查）；保留手动 /retry；不向上下文追加尾锚或告警。",
   "type": "module",
   "main": "./index.js",

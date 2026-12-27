@@ -6,7 +6,7 @@ import { fileURLToPath } from "node:url";
 import { retryWritePermitted, version } from "../index.js";
 
 test("F-05 retry writes are hard-off in blue/standard and red/off for committed and pending targets", () => {
-  assert.equal(version, "2.2.1");
+  assert.equal(version, "2.2.2");
   // Green/strong is the only enabled path; the user explicitly accepts its risk.
   assert.equal(retryWritePermitted("strong"), true);
   assert.equal(retryWritePermitted("strong", null), true);

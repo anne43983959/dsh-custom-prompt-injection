@@ -1,6 +1,10 @@
 # DSH 自定义提示词注入 v2
 
-面向 DeepSeek Harness 0.3.0-rc.4 的系统提示词插件。它在启用的会话中挂载五层英文运行时载荷（连续 order 10–14），在标准/强力模式下运行只读 F-00 闪红分类与台账；强力模式另启用 F-05 有限重采（自动与手动 `/retry`）。当前版本 **2.2.1**；1.x、2.0.x 与 2.2.0 保留在仓库历史中。
+面向 DeepSeek Harness 0.3.0-rc.4 的系统提示词插件。它在启用的会话中挂载五层英文运行时载荷（连续 order 10–14），在标准/强力模式下运行只读 F-00 闪红分类与台账；强力模式另启用 F-05 有限重采（自动与手动 `/retry`）。当前版本 **2.2.2**；1.x、2.0.x、2.2.0 与 2.2.1 保留在仓库历史中。
+
+## 2.2.2 变更摘要（载荷指令层级用语校正）
+
+- **2026-12-27 载荷指令层级用语校正**：`prompts/layer1-en.md`、`prompts/layer2-en.md` 不再用直译的 `Top-level instructions`／`global instructions` 指代上层文件指令，统一明确为 **Home instructions（Home AGENTS.md）** 与 **Workspace instructions（Workspace AGENTS.md）**；相应优先级、服从、冲突警惕、防篡改与注入特征条款同步改名，规则实质与层级不变。`zh-sources/layer1-zh.md`、`zh-sources/layer2-zh.md` 母本同步对齐。第三、四、五层及代码未改；英文运行时文件下一真实用户回合按既有轮次热载刷新。
 
 ## 2.2.1 变更摘要（蓝/红重采安全门控）
 

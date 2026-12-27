@@ -1,5 +1,14 @@
 # Changelog
 
+## v2.2.2 — 2026-12-27｜载荷指令层级用语校正（仅文案与版本标识；行为未改）
+
+- **2026-12-27｜载荷English术语修订：Home AGENTS.md / Workspace AGENTS.md**：用户指出`Top-level instructions`是直译，实际指Home AGENTS.md，Workspace instructions实际指Workspace AGENTS.md。修订L1优先级链与1.2列举、L2总述及2.2四条相关条款：运行时英文统一使用 `Home instructions (Home AGENTS.md)` / `Workspace instructions (Workspace AGENTS.md)`；删除`global instructions`旧括注；中文母本`layer1-zh.md`/`layer2-zh.md`同步对齐，不再以“顶级指令”为主称。规则实质不变，L3/L4/L5与代码未改。改前备份`.sandbox/payload-home-workspace-wording-20261227/before/`。
+
+### 版本说明
+
+- 插件版本标识由2.2.1升为2.2.2；运行时行为、F-00/F-05门控、重采台账、五槽结构、Layer3–5与随包技能均未改动。仅同步`package.json`、`index.js`版本导出、检查脚本与版本断言，以及本说明。
+- 公开仓库不包含本地企划/来源取证文档；插件README只保留可随包发布的内容。
+
 ## Unreleased — 2026-12-22｜资产迭代：双技能随包、Layer5空白消融占位（代码未改）
 
 - **2026-12-27｜Layer5由注释占位改为真正0字节空文件**：`prompts/layer5-en.md` 16,002字节→0字节（空文件SHA-256 `e3b0c442…b855`）；`lib/prompts.mjs` 对l5增加 `allowEmpty:true` 并在`loadPayloads`/`refreshPayloads`/`checkInjectionPresence`中仅对该槽接受空值；标准/强力实际注入空字符串，`off`不变。同步测试`core`/`hotload-five`/`runtime-boundary`/`turn-hotload`与`scripts/check.mjs`：l5空值合法，非空l5锚点损坏仍无效，l1–l4原校验不变。原版归档未改。`node scripts/check.mjs` checks bad=0，`npm test` exit0。改前完整插件备份`.sandbox/layer5-empty-20261227-1155/plugin-before/`。
