@@ -81,7 +81,7 @@ test("payload edits and pending modes are pinned per user turn; off pins five em
       dState = armorDef.apply(dState, { type: "assistant/message", seq: 902, time: Date.now(), data: { turn: 7, step: 1, message: { content: [{ type: "text", text: "Done: delivered result." }] } } }); changed({ id: "D" }, "armor", dState, 902);
       assert.equal(dState.running, false); assert.equal(dState.turnStartSeq, 900);
       dState = armorDef.apply(dState, { type: "user/message", seq: 903, time: Date.now() }); assert.equal(dState.turnStartSeq, 900); changed({ id: "D" }, "armor", dState, 903);
-      res = await call({ sessionId: "D" }); assert.equal(res.body.mode, "standard", "F-05 next-step continuation notice does not commit pending off"); assert.equal(res.body.pending, "off"); assert.ok(slots("D").every((text) => text.length > 1000), "all five slots remain pinned mid-turn");
+      res = await call({ sessionId: "D" }); assert.equal(res.body.mode, "standard", "F-05 next-step continuation notice does not commit pending off"); assert.equal(res.body.pending, "off"); assert.ok(slots("D").slice(0, 4).every((text) => text.length > 1000) && slots("D")[4] === "", "five slots remain pinned mid-turn with Layer 5 empty");
       dState = armorDef.apply(dState, { type: "turn/start", seq: 904, time: Date.now(), data: { turn: 8 } }); assert.equal(dState.eventPhase, "turn-start"); assert.equal(dState.turnStartSeq, 904); changed({ id: "D" }, "armor", dState, 904);
       dState = armorDef.apply(dState, { type: "user/message", seq: 905, time: Date.now() }); changed({ id: "D" }, "armor", dState, 905);
       assert.deepEqual(slots("D"), ["", "", "", "", ""], "off commits only at the next real turn/start");

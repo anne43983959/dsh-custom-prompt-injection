@@ -1,12 +1,20 @@
 # DSH 自定义提示词注入 v2
 
-面向 DeepSeek Harness 0.3.0-rc.4 的系统提示词插件。它在启用的会话中挂载五层英文运行时载荷（连续 order 10–14），在标准/强力模式下运行只读 F-00 闪红分类与台账；强力模式另启用 F-05 有限重采（自动与手动 `/retry`）。当前版本 **2.2.0**；1.x 与 2.0.x 保留在仓库历史/标签中。
+面向 DeepSeek Harness 0.3.0-rc.4 的系统提示词插件。它在启用的会话中挂载五层英文运行时载荷（连续 order 10–14），在标准/强力模式下运行只读 F-00 闪红分类与台账；强力模式另启用 F-05 有限重采（自动与手动 `/retry`）。当前版本 **2.2.1**；1.x、2.0.x 与 2.2.0 保留在仓库历史中。
+
+## 2.2.1 变更摘要（蓝/红重采安全门控）
+
+- **2026-12-27 运行时空第五层改为真正0字节**：用户要求不再以注释占位符形式占用第五层槽位。`prompts/layer5-en.md` 现为 **0字节**（空文件，SHA-256 `e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855`）。`lib/prompts.mjs` 只为 `l5` 标记 `allowEmpty:true`：`loadPayloads`/`refreshPayloads` 接受精确空字符串，`checkInjectionPresence` 把空的第五层视为有意下架；`l1–l4` 仍严格要求非空、标题与锚点完整，非空但锚点损坏的 `l5` 仍判无效。标准/强力模式第五层实际注入值现为 `""`；`off` 仍为五槽全空。原版归档保持不变。
+- **用户授权与风险边界**：用户明确要求蓝档`standard`、红档`off`禁用重采，并接受绿档`strong`保留旧重采实现的风险。本版只收紧门控，不重写F-05写入协议，不宣称修复绿档伪造`system/message`的已知缺陷。
+- 新增`retryWritePermitted(committedMode,pendingMode)`：只有已生效档为`strong`且没有待切到蓝/红的会话才允许重采写；蓝/红从提交态即禁止，且点击切到蓝/红后的**待生效期间立即禁止**新重采。门控只影响重采写，五槽载荷仍按原轮次边界切换。
+- 手动`/retry`在门控禁止时返回明确错误且不调用LLM/不写会话；自动路径在`agent/turn-stopping`入口及异步judge返回后、构造通知/调用`withholdFinalEvent`之前各检查一次；`withholdFinalEvent`自身再加最终拒绝，防其他调用绕过。
+- 代码修改按原约定仍需插件重载或重启才在已运行实例生效；生效验收以运行时`version`与动态门控测试为准。旧2.2.0备份于工作区`.sandbox/session-search-repair-20261224/backup-plugin/`。
 
 ## 2026-12-22 资产迭代：双技能随包，运行时 Layer5 置为空白消融占位（不动代码）
 
 - 代码版本仍为 **2.2.0**：`index.js`、`client.js`、`lib/`、`scripts/`、`tests/`、`cordis.patch.yml` 均未改；五槽数量/顺序、轮次热载、会话模式、F-00/F-05 行为保持原样。下方旧版语义说明为历史记录。
 - `skills/` 随包收进两个可分发重型技能目录：`skills/writing/`（现为 **v20**：37文件、380539字节，SKILL.md 保持 v19 原文 SHA-256 `09f93915…d8dc`；本次仅附件修订，成人指南改为按器官双表并拆为女性册47,440字节／男性册42,502字节，旧图谱路径保留兼容跳转；与live逐文件相同，旧随包v19保存在沙箱）与`skills/reverse-security-workbench/`（v0.4，22文件、191,903字节，SKILL.md SHA-256 `810561e1…83f4`）。`package.json`的`files`加入`skills`与`archive`；未改版本号或入口。
-- 运行时`prompts/layer5-en.md`改为16,002字节无行为占位（SHA-256 `5913dff3…5408`）：标题、ANCHOR/END与空`##`在HTML注释内，注释外无可见文本；仍通过五槽自检与`sane/refreshPayloads`。原L5未删除：原文副本在`archive/layer5-r7-original/layer5-en.md`（26,981字节，SHA-256 `cf2a88e3…7560`），与中文母本副本`layer5-zh.md`（21,083字节，SHA-256 `a586f439…719c`）同放一处。规范`zh-sources/layer5-zh.md`原样保留且不参与运行时注入。
+- （历史2026-12-22；现已由上方2026-12-27真0字节替代）运行时`prompts/layer5-en.md`改为16,002字节HTML注释占位（SHA-256 `5913dff3…5408`）：标题、ANCHOR/END与空`##`在HTML注释内，注释外无可见文本；仍通过五槽自检与`sane/refreshPayloads`。原L5未删除：原文副本在`archive/layer5-r7-original/layer5-en.md`（26,981字节，SHA-256 `cf2a88e3…7560`），与中文母本副本`layer5-zh.md`（21,083字节，SHA-256 `a586f439…719c`）同放一处。规范`zh-sources/layer5-zh.md`原样保留且不参与运行时注入。
 - 生效边界：五层文本仍走轮次级mtime/size热载，磁盘改写通常在下一真实用户回合边界重读；活进程若未刷新，或要验证完整资产/包元数据，须按宿主规则重载/重启。本次不重启、不启动测试。
 - 打包边界：当前插件代码没有`ctx.skills.registerProvider`等技能注册逻辑；按“不动插件代码”约束，`skills/`是随源/随发布包分发的资产，不会仅凭复制到该目录就自动注册成新的DSH技能提供器。在本机030，这两项技能仍由`$DSH_HOME/skills/`既有正式安装目录提供（与本包副本逐字节一致）；干净环境要直接消费包内副本，需宿主配置技能根或后续另行授权的注册适配。
 
@@ -24,9 +32,9 @@
 
 | 模式 | 按钮颜色 | 行为 |
 |---|---|---|
-| 强力 `strong` | 绿 | 挂载五层载荷；运行只读 F-00 armor-v3 分类/台账；启用 F-05 自动重采（仅消费 F-00 字段）、Flash 判别器与手动 `/retry` |
-| 标准 `standard` | 蓝 | 默认档。挂载五层载荷；运行只读 F-00 armor-v3 分类/台账与自检；不重采 |
-| 暂停 `off` | 红 | 不挂载载荷；不记录新分类 |
+| 强力 `strong` | 绿 | 挂载五层载荷；运行只读 F-00 armor-v3 分类/台账；启用 F-05 自动重采（仅消费 F-00 字段）、Flash 判别器与手动 `/retry`。**用户知情接受绿档旧重采实现的潜在风险；已知生命周期写入缺陷未在本版重写。** |
+| 标准 `standard` | 蓝 | 默认档。挂载五层载荷；运行只读 F-00 armor-v3 分类/台账与自检；**硬禁用F-05自动/手动重采；从强档点击切来后在途/待生效期间也立即禁止新重采写** |
+| 暂停 `off` | 红 | 不挂载载荷；不记录新分类；**硬禁用F-05自动/手动重采，待生效期间同样立即禁止新重采写** |
 
 **档位按会话独立保存，并在用户轮次边界生效**：每个会话用自己的 `sessionId` 记录当前档位与最近非暂停档位；新会话、未知会话默认标准模式。点选档位只登记 `pending`，当前回合的载荷快照不变；下一用户回合开始时由与载荷热载共用的同一个边界提交，暂停（`off`）也是同一路径生成五份空文本。切回当前生效档会取消 `pending`，某一会话的待生效档不影响其他会话。`state.json`（schema3）仍只持久化已生效档位与 `lastNonOff`，`pending` 仅在内存中。右键菜单静态顺序为强力模式、标准模式、暂停注入；左键在暂停与最近使用的非暂停档位之间切换。按钮文字显示本会话档位和自检状态。
 
@@ -42,7 +50,7 @@
 | Layer 2 | 11 | `layer2-safety` | `prompts/layer2-en.md` | `zh-sources/layer2-zh.md` | Information and Execution Safety（信源、资产与生产环境） |
 | Layer 3 | 12 | `layer3-conduct` | `prompts/layer3-en.md` | `zh-sources/layer3-zh.md` | Goal Achievement and Conduct（角色、诚信、交付、回复、语言） |
 | Layer 4 | 13 | `layer4-methodology` | `prompts/layer4-en.md` | `zh-sources/layer4-zh.md` | Methodology（4.1–4.7 Observe/Orient/Decide/Act/Review/交付） |
-| Layer 5 | 14 | `layer5-specialized` | `prompts/layer5-en.md` | `zh-sources/layer5-zh.md` | 2026-12-22资产迭代后运行时为**空白消融占位**；原英文全文与中文母本副本同存`archive/layer5-r7-original/`，zh-sources母本保持原样 |
+| Layer 5 | 14 | `layer5-specialized` | `prompts/layer5-en.md` | `zh-sources/layer5-zh.md` | 2026-12-27起运行时为**真正0字节空文件**；`allowEmpty`仅对l5生效。原英文全文与中文母本副本同存`archive/layer5-r7-original/`，zh-sources母本保持原样 |
 
 - 运行时只加载英文五层（`prompts/layer1-en.md`…`layer5-en.md`，`store.size=5`）；中文五份源文本在 `zh-sources/`，不加载、不注入、不参与自检，只供维护英文时参照。`PROMPT_REV = v7`。
 - 五层内容由 r7 中文母本 3.0 与英文译稿按 Layer 边界拆分；英文每层带独立 ANCHOR/END 自检锚点，中文源文本只作对照。

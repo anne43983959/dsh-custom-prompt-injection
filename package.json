@@ -1,7 +1,7 @@
 {
   "name": "dsh-custom-prompt-injection-v2",
-  "version": "2.2.0",
-  "description": "DSH 自定义提示词注入 v2：五槽可热载静态载荷（orders 10–14）、F-00 armor-v3 只读闪红分类/台账、强力模式 F-05 重采（仅消费 F-00 字段）与手动 /retry；不向上下文追加尾锚或告警。",
+  "version": "2.2.1",
+  "description": "DSH 自定义提示词注入 v2：五槽可热载静态载荷（orders 10–14）、F-00 armor-v3 只读闪红分类/台账；F-05 重采仅在绿档强力模式且无待生效蓝/红切换时允许（蓝/红立即硬关闭重采，含待切与异步判别回程检查）；保留手动 /retry；不向上下文追加尾锚或告警。",
   "type": "module",
   "main": "./index.js",
   "exports": {
@@ -26,7 +26,7 @@
   ],
   "scripts": {
     "check": "node scripts/check.mjs",
-    "test": "node tests/core.test.mjs && node tests/armor-v3.test.mjs && node tests/hotload-five.test.mjs && node tests/armor-ledger.test.mjs && node tests/runtime-boundary.test.mjs && node tests/per-session-mode.test.mjs && node tests/modes-runtime.test.mjs && node tests/turn-hotload.test.mjs && node tests/retry-runtime.test.mjs && node tests/retry-cascade.test.mjs && node tests/judge-runtime.test.mjs && node tests/client.test.mjs",
+    "test": "node tests/core.test.mjs && node tests/armor-v3.test.mjs && node tests/hotload-five.test.mjs && node tests/armor-ledger.test.mjs && node tests/runtime-boundary.test.mjs && node tests/retry-mode-guard.test.mjs && node tests/per-session-mode.test.mjs && node tests/modes-runtime.test.mjs && node tests/turn-hotload.test.mjs && node tests/retry-runtime.test.mjs && node tests/retry-cascade.test.mjs && node tests/judge-runtime.test.mjs && node tests/client.test.mjs",
     "harness": "node --check index.js && node --check client.js",
     "harness:check": "node --check index.js && node --check client.js",
     "test:client": "node tests/client.test.mjs",
@@ -38,7 +38,8 @@
     "test:cascade": "node tests/retry-cascade.test.mjs",
     "test:hotload": "node tests/hotload-five.test.mjs",
     "test:turn-hotload": "node tests/turn-hotload.test.mjs",
-    "test:ledger": "node tests/armor-ledger.test.mjs"
+    "test:ledger": "node tests/armor-ledger.test.mjs",
+    "test:retry-guard": "node tests/retry-mode-guard.test.mjs"
   },
   "dsh": {
     "id": "dsh-custom-prompt-injection-v2",

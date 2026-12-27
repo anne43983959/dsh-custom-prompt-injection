@@ -11,8 +11,12 @@ export { parseJudgeDistribution, buildJudgeInput, planRetry, autoRetryEligible }
 const OWNER = "dsh-custom-prompt-injection-v2";
 export const name = OWNER;
 export const inject = ["tools", "systemPrompt"];
-export const version = "2.2.0";
+export const version = "2.2.1";
 export const modes = Object.freeze(["standard", "strong", "off"]);
+/** F-05 writes require an active green/strong turn without a pending switch to blue/red. Mode payloads remain turn-level; retry safety follows the target immediately. */
+export function retryWritePermitted(committedMode, pendingMode = null) {
+  return committedMode === "strong" && (pendingMode === null || pendingMode === undefined || pendingMode === "strong");
+}
 export const ROUTE = "/api/dsh-custom-prompt-injection-v2/injection";
 const BOOT = randomUUID();
 const DATA_DIR = OWNER;
@@ -179,6 +183,11 @@ export function apply(ctx) {
   };
   const projections = ctx.get("sessionProjections"); if (projections !== undefined) bind(projections); else try { ctx.inject(["sessionProjections"], (inner) => bind(inner.get("sessionProjections"))); } catch {}
 
+  // Blue/red are hard-off for new retry writes, even while a strong turn is still finishing or a switch is only pending.
+  function retryWriteAllowedFor(sid) {
+    const key = canonicalSessionId(String(sid == null ? "unknown" : sid));
+    return retryWritePermitted(modeStore.get(key).mode, pendingModes.get(key) ?? null);
+  }
   // Shared manual/automatic surface seam. Original append-origin events stay in the durable transcript.
   function finalAssistantEvent(agent) {
     const session = agent && agent.session;
@@ -189,6 +198,7 @@ export function apply(ctx) {
     return event && event.type === "assistant/message" && event.data && event.data.message ? event : null;
   }
   function withholdFinalEvent(agent, original, queue) {
+    if (!agent || !retryWriteAllowedFor(agent.id)) throw new Error("retry-write-disabled-by-mode");
     const session = agent.session;
     if (typeof session.append !== "function") throw new Error("surface-append-unavailable");
     if (typeof queue !== "function") throw new Error("continuation-queue-unavailable");
@@ -205,7 +215,7 @@ export function apply(ctx) {
   function handleManualRetry(invocation) {
     const at = new Date().toISOString();
     const retrySid = String(invocation && invocation.agent && invocation.agent.id != null ? invocation.agent.id : "unknown");
-    if (modeStore.get(retrySid).mode !== "strong") return { kind: "error", text: "retry 仅在强力模式可用" };
+    if (!retryWriteAllowedFor(retrySid)) return { kind: "error", text: "retry 已被当前或待生效档位禁用（仅绿档强力模式允许；蓝/红立即停止新的重采）" };
     try {
       if (!invocation || !invocation.agent || invocation.agent.status !== "idle") return { kind: "error", text: "retry 需要当前会话空闲且已有最终回答" };
       if (invocation.signal && invocation.signal.aborted) return { kind: "error", text: "retry 已取消，未修改会话" };
@@ -239,7 +249,7 @@ export function apply(ctx) {
     const lastNodeSeq = Array.isArray(nodes) && nodes.length ? nodes[nodes.length - 1] : null;
     const sid = agent && agent.id != null ? String(agent.id) : null;
     if (!sid || typeof turn !== "number" || lastNodeSeq == null) return false;
-    if (modeStore.get(sid).mode !== "strong") return false;
+    if (!retryWriteAllowedFor(sid)) return false;
     const decision = autoRetry.evaluate(sid, turn, lastNodeSeq);
     const rec = decision.evaluation;
     if (!rec) return false;
@@ -266,6 +276,15 @@ export function apply(ctx) {
           console.warn("[cpi-v2] later-turn judge kept answer: " + judged.reason);
           return false;
         }
+      }
+      // A judge await may yield while the UI switches to blue/red; re-check immediately before the only write.
+      if (!retryWriteAllowedFor(sid)) {
+        const reason = "retry-disabled-by-current-or-pending-mode";
+        autoRetry.noteSkip(runKey, { state: "mode-disabled", reason });
+        lastAutoRetry = { state: "mode-disabled", sessionId: sid, turn, phase: decision.phase, attempt: decision.attempt, limit: decision.limit, seq: rec.seq, reason, at: new Date().toISOString() };
+        appendRetryRecord({ sid, turn, phase: decision.phase, attemptIndex: decision.attempt, trigger: "auto", category: rec.category, severity: rec.severity, warnings: rec.warnings.map((w) => w.id), accepted: false, stopReason: reason });
+        console.warn("[cpi-v2] auto-resample skipped: retry disabled by current/pending mode");
+        return false;
       }
       const notice = buildAutoRetryMessage(randomUUID, decision.attempt, decision.limit, rec.seq);
       const replacement = withholdFinalEvent(agent, original, () => {

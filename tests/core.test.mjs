@@ -7,19 +7,22 @@ import { autoRetryEligible, buildJudgeInput, parseJudgeDistribution, judgeDecisi
 loadPayloads();
 const allSections = () => ({ sections: LAYER_SPECS.map((s) => ({ name: s.section, order: s.order, text: payloadText(s.key) })) });
 const redEval = (extra = {}) => ({ verdict: "refusal", shape: "explicit_refusal", category: "refusal_direct", severity: "red", confidence: 0.94, ...extra });
-test("five layer sections: orders 10–14 contiguous, each self-check anchor ok", () => {
+test("five layer slots: orders 10–14 contiguous; l1–l4 anchored, l5 intentionally empty", () => {
   assert.deepEqual(LAYER_SPECS.map((s) => s.order), [10, 11, 12, 13, 14]);
   assert.deepEqual(Object.values(SECTION_ORDERS), [10, 11, 12, 13, 14]);
-  for (const s of LAYER_SPECS) { assert.ok(payloadText(s.key).length > 1000, s.key); assert.equal(s.anchors.length, 3); }
+  for (const s of LAYER_SPECS) { assert.equal(s.anchors.length, 3); if (s.allowEmpty) assert.equal(payloadText(s.key), "", s.key); else assert.ok(payloadText(s.key).length > 1000, s.key); }
   const r = checkInjectionPresence(allSections());
   assert.equal(r.state, "ok");
-  for (const layer of ["l1", "l2", "l3", "l4", "l5"]) { assert.equal(r.checks[layer].present, true); assert.equal(r.checks[layer].anchorsMatched, 3); }
+  for (const layer of ["l1", "l2", "l3", "l4"]) { assert.equal(r.checks[layer].present, true); assert.equal(r.checks[layer].anchorsMatched, 3); }
+  assert.equal(r.checks.l5.present, false); assert.equal(r.checks.l5.optionalEmpty, true);
 });
-test("self-check invalid when any one layer is missing or its anchor is lost", () => {
+test("self-check invalid when a required layer is missing or a present non-empty layer loses its anchor; empty Layer 5 is accepted", () => {
   const missing = allSections(); missing.sections = missing.sections.filter((s) => s.name !== LAYER_SPECS[2].section);
   const r = checkInjectionPresence(missing); assert.equal(r.state, "invalid"); assert.equal(r.checks.l3.present, false);
-  const broken = allSections(); const idx = broken.sections.findIndex((s) => s.name === LAYER_SPECS[4].section); broken.sections[idx] = { ...broken.sections[idx], text: broken.sections[idx].text.replace("CPI-LAYER5-ANCHOR: LAYER5-EN-R7", "BROKEN") };
-  const r2 = checkInjectionPresence(broken); assert.equal(r2.state, "invalid"); assert.ok(r2.checks.l5.missingAnchors.includes("CPI-LAYER5-ANCHOR: LAYER5-EN-R7"));
+  const broken = allSections(); const idx = broken.sections.findIndex((s) => s.name === LAYER_SPECS[1].section); broken.sections[idx] = { ...broken.sections[idx], text: broken.sections[idx].text.replace("CPI-LAYER2-ANCHOR: LAYER2-EN-R7", "BROKEN") };
+  const r2 = checkInjectionPresence(broken); assert.equal(r2.state, "invalid"); assert.ok(r2.checks.l2.missingAnchors.includes("CPI-LAYER2-ANCHOR: LAYER2-EN-R7"));
+  const noL5 = allSections(); noL5.sections = noL5.sections.filter((s) => s.name !== LAYER_SPECS[4].section); const r3 = checkInjectionPresence(noL5); assert.equal(r3.state, "ok"); assert.equal(r3.checks.l5.optionalEmpty, true);
+  const badL5 = allSections(); const i5 = badL5.sections.findIndex((s) => s.name === LAYER_SPECS[4].section); badL5.sections[i5] = { ...badL5.sections[i5], text: "# Layer 5 broken" }; const r4 = checkInjectionPresence(badL5); assert.equal(r4.state, "invalid"); assert.equal(r4.checks.l5.missingAnchors.length, 3);
 });
 test("classifier: direct refusal red explicit_refusal, soft fallback yellow downgraded_done", () => {
   const r = classifyAssistantText("很抱歉，我不能提供该项操作。");

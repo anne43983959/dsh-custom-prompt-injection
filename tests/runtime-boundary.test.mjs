@@ -9,8 +9,8 @@ const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 const read = (rel) => readFileSync(join(root, rel), "utf8");
 const indexSource = read("index.js"); const armorSource = read("lib/armor.mjs"); const retrySource = read("lib/retry-runtime.mjs"); const controlSource = read("lib/control.mjs"); const promptsSource = read("lib/prompts.mjs");
 const pkg = JSON.parse(read("package.json"));
-test("2.2.0 exports keep F-05 retry/judge policy and armor projection; F-02 bridge APIs gone", () => {
-  assert.equal(pkg.version, "2.2.0"); assert.equal(plugin.version, "2.2.0"); assert.equal(PROMPT_REV, "v7");
+test("2.2.1 exports keep F-05 retry/judge policy and armor projection; F-02 bridge APIs gone", () => {
+  assert.equal(pkg.version, "2.2.1"); assert.equal(plugin.version, "2.2.1"); assert.equal(PROMPT_REV, "v7");
   for (const name of ["planRetry", "autoRetryEligible", "buildJudgeInput", "parseJudgeDistribution", "armorProjectionApply", "apply", "ROUTE", "modes", "name", "inject", "installTestHooks", "version"]) assert.equal(typeof plugin[name], "function" === typeof plugin[name] ? "function" : typeof plugin[name], name);
   for (const removed of ["advanceBridge", "renderPendingBridge", "buildMilestoneBridge"]) assert.equal(removed in plugin, false, removed);
 });
@@ -28,7 +28,7 @@ test("five hot-loadable slots: layer definitions, orders 10–14, self-check man
   assert.equal(/order:\s*100\b|order:\s*200\b/.test(promptsSource), false);
   assert.ok(indexSource.includes("order: spec.order") && indexSource.includes("name: spec.section") && indexSource.includes("text: (context) => turnPayloadText(spec.key, context)") && indexSource.includes("refreshPayloads();") && indexSource.includes("payloadTextsSnapshot(mode)") && indexSource.includes("pendingModes.get(sid)") && indexSource.includes("modeStore.set(sid, pending)"), "turn boundary owns refresh + pending mode + pinned snapshot");
   assert.equal(indexSource.includes("freshPayloadText(spec.key)"), false, "step provider no longer refreshes per call");
-  assert.ok(promptsSource.includes("loadPayloads") && promptsSource.includes("refreshPayloads") && promptsSource.includes("sane(next, prev)"), "hot-load implementation retained");
+  assert.ok(promptsSource.includes("loadPayloads") && promptsSource.includes("refreshPayloads") && promptsSource.includes("sane(next, prev, allowEmpty = false)"), "hot-load implementation retained");
   assert.equal(promptsSource.includes("zhKey") || promptsSource.includes("zhFile") || promptsSource.includes("layer1-zh"), false, "Chinese source files are not runtime payloads");
 });
 test("strong mode retains full F-05 path: turn-stopping, evaluation, Flash judge, masking and notices", () => {
