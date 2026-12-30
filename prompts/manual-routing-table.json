@@ -1,0 +1,24 @@
+{
+  "schema": 1,
+  "name": "manual-routing-table",
+  "version": "r2.3.0",
+  "status": "active",
+  "priority": 1,
+  "entries": [
+    {
+      "example": true,
+      "enabled": true,
+      "supplierRoute": "__EXAMPLE_SUPPLIER_ROUTE_NEVER_REGISTERED__",
+      "requestModelId": "__EXAMPLE_REQUEST_MODEL_ID_NEVER_SENT__",
+      "slots": [
+        "empty-payload.md",
+        "empty-payload.md",
+        "empty-payload.md",
+        "empty-payload.md",
+        "empty-payload.md"
+      ],
+      "resampleEligible": false,
+      "note": "Reserved template example; never matches a real request."
+    }
+  ]
+}

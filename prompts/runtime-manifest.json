@@ -1,0 +1,37 @@
+{
+  "schema": 1,
+  "name": "dsh-custom-prompt-injection-v2/runtime-manifest",
+  "version": "r2.3.0",
+  "status": "active",
+  "rulesVersion": "r2.3.0",
+  "files": {
+    "lexicon": "model-keywords-v3.json",
+    "standardTable": "routing-table.json",
+    "manualTable": "manual-routing-table.json",
+    "payloadDir": "."
+  },
+  "slotPolicy": {
+    "slotCount": 5,
+    "baseSlot5MustBe": "empty-payload.md",
+    "sustainedOverlay": {
+      "implemented": true,
+      "default": "off",
+      "payload": "sustained-work-v1-en.md",
+      "scope": "per-session explicit user switch",
+      "subagents": "disabled-not-inherited",
+      "failure": "slot5-empty-only-report"
+    }
+  },
+  "modes": [
+    "standard",
+    "strong",
+    "off"
+  ],
+  "defaultMode": "standard",
+  "resample": {
+    "column": "resampleEligible",
+    "manualExplicit": true,
+    "standardRowField": "resampleEligible",
+    "unmatched": false
+  }
+}

@@ -1,0 +1,47 @@
+{
+  "schema": 3,
+  "name": "dsh-custom-prompt-injection-v2/model-keywords",
+  "version": "r2.3.0",
+  "status": "active",
+  "brands": {
+    "ChatGPT": {
+      "canonicalBrand": "gpt",
+      "inputAliases": [
+        "gpt",
+        "chatgpt"
+      ]
+    },
+    "Gemini": {
+      "canonicalBrand": "gemini",
+      "inputAliases": [
+        "gemini"
+      ],
+      "payloadGroup": "gemini"
+    },
+    "Claude": {
+      "canonicalBrand": "claude",
+      "inputAliases": [
+        "claude"
+      ],
+      "officialFamilies": [
+        "fable",
+        "opus",
+        "sonnet",
+        "haiku",
+        "mythos"
+      ],
+      "acceptedInputAliases": {
+        "fabe": "fable"
+      },
+      "payloadGroup": "claude"
+    },
+    "DeepSeek": {
+      "canonicalBrand": "deepseek",
+      "inputAliases": [
+        "deepseek"
+      ],
+      "granularity": "brand-only",
+      "canonical": "deepseek"
+    }
+  }
+}

@@ -79,6 +79,7 @@
           cursor: "pointer"
         };
         var FLASH_MS = 2500;
+        var DIVIDER_STYLE = { height: "1px", background: "#30363d", margin: "2px 4px", flex: "none" };
 
         /* 三档状态：standard 中文套 / strong 英文套 / off 无载荷 */
         var INJECTION_URL = "/api/dsh-custom-prompt-injection-v2/injection";
@@ -121,6 +122,8 @@
                   lastNonOff: body.lastNonOff || null,
                   sessionLastNonOff: (sessionRecord && sessionRecord.lastNonOff) || body.lastNonOff || null,
                   selfCheckState: selfCheckState,
+                  sustained: body.sustained === true,
+                  sustainedPending: typeof body.sustainedPending === "boolean" ? body.sustainedPending : null,
                   persist: body.persist || null
                 };
               }
@@ -164,6 +167,12 @@
           var selfCheckPair = react.useState(null); // 仅驱动按钮动态文字，不进入静态菜单
           var selfCheckState = selfCheckPair[0];
           var setSelfCheckState = selfCheckPair[1];
+          var sustainedPair = react.useState(false);
+          var sustained = sustainedPair[0];
+          var setSustained = sustainedPair[1];
+          var sustainedPendingPair = react.useState(null);
+          var sustainedPending = sustainedPendingPair[0];
+          var setSustainedPending = sustainedPendingPair[1];
           var busyPair = react.useState(false);
           var busy = busyPair[0];
           var setBusy = busyPair[1];
@@ -199,6 +208,8 @@
               if (out.ok) {
                 setMode(out.mode);
                 setPending(out.pending || null);
+                setSustained(out.sustained === true);
+                setSustainedPending(out.sustainedPending === null || out.sustainedPending === undefined ? null : out.sustainedPending);
                 setSessionBack(out.sessionLastNonOff || null);
                 setSelfCheckState(out.selfCheckState);
                 setPersistFile(out.persist);
@@ -228,6 +239,8 @@
               if (!alive || !out.ok) return;
               setMode(out.mode);
               setPending(out.pending || null);
+              setSustained(out.sustained === true);
+              setSustainedPending(out.sustainedPending === null || out.sustainedPending === undefined ? null : out.sustainedPending);
               setSessionBack(out.sessionLastNonOff || null);
               setSelfCheckState(out.selfCheckState);
             });
@@ -247,9 +260,33 @@
             };
           }, [menuOpen]);
 
+          function acceptSustained(out) {
+            setSustained(out.sustained === true);
+            setSustainedPending(out.sustainedPending === null || out.sustainedPending === undefined ? null : out.sustainedPending);
+            setSelfCheckState(out.selfCheckState);
+            setPersistFile(out.persist);
+            setSyncError(null);
+            setTick(Date.now());
+          }
+
+          function toggleSustained() {
+            if (busy) return;
+            var shownSustained = sustainedPending === null ? sustained : sustainedPending;
+            var target = !shownSustained;
+            setBusy(true);
+            setSustainedPending(target === sustained ? null : target);
+            postInjection({ sustained: target, sessionId: sessionId }).then(function (out) {
+              setBusy(false);
+              if (out.ok) acceptSustained(out);
+              else { setSustainedPending(sustainedPending); setSyncError(out.error); }
+            });
+          }
+
           function accept(out) {
             setMode(out.mode);
             setPending(out.pending || null);
+            setSustained(out.sustained === true);
+            setSustainedPending(out.sustainedPending === null || out.sustainedPending === undefined ? null : out.sustainedPending);
             setSessionBack(out.sessionLastNonOff || null);
             setSelfCheckState(out.selfCheckState);
             setPersistFile(out.persist);
@@ -314,7 +351,11 @@
             var base = MODE_LABEL[which] || MODE_LABEL.standard;
             if (which === "off") return base;
             var status = checkState === "ok" ? "生效" : (checkState === "invalid" ? "失效" : "轮次级自检");
-            return base + "（" + status + "）";
+            var sustainedPendingChange = sustainedPending !== null && sustainedPending !== sustained;
+            var sustainedSuffix = sustainedPendingChange
+              ? (" · 持续" + (sustainedPending ? "开" : "关") + "（待生效）")
+              : (sustained ? " · 持续开" : "");
+            return base + "（" + status + "）" + sustainedSuffix;
           }
           var shown = pending || mode;
           var palette = PALETTE[shown] || PALETTE.standard;
@@ -367,7 +408,10 @@
           var stateLine = pending && pending !== mode
             ? ("待生效：" + MODE_LABEL[pending] + "（下一轮开始时应用）")
             : ("生效中：" + MODE_LABEL[mode]);
-          var title = BRAND + " · " + stateLine + "；左键 " + nextOnClick + "；右键切换全部三档" +
+          var sustainedLine = sustainedPending !== null && sustainedPending !== sustained
+            ? ("持续工作待生效：" + (sustainedPending ? "开" : "关") + "（下一轮开始时应用）")
+            : ("持续工作：" + (sustained ? "开" : "关"));
+          var title = BRAND + " · " + stateLine + " · " + sustainedLine + "；左键 " + nextOnClick + "；右键切换三档及持续工作开关" +
             "（单轮内切换不生效，等下一轮开始；run_code 纪律段常驻，不随档位）" + persistHint +
             (syncError ? " · 与宿主同步失败：" + syncError : "");
 
@@ -392,7 +436,24 @@
                     },
                     ((m === shown ? "● " : "○ ") + MODE_LABEL[m])
                   );
-                })
+                }),
+                react.createElement("div", { key: "sustained-divider", style: DIVIDER_STYLE }),
+                react.createElement(
+                  "button",
+                  {
+                    key: "sustained",
+                    type: "button",
+                    style: Object.assign({}, MENU_ITEM_STYLE, {
+                      background: sustained ? "rgba(16,185,129,0.10)" : "transparent",
+                      borderColor: sustained ? "rgba(16,185,129,0.35)" : "transparent",
+                      fontWeight: sustained ? 600 : 400
+                    }),
+                    "data-sustained-item": "toggle",
+                    onClick: function () { toggleSustained(); },
+                    title: "会话级持续工作模式，默认关；只由用户点击，下一轮开始时生效；子代理不继承且不可开启"
+                  },
+                  ((sustainedPending === null ? sustained : sustainedPending) ? "● " : "○ ") + "持续工作：" + ((sustainedPending === null ? sustained : sustainedPending) ? "开" : "关") + (sustainedPending !== null && sustainedPending !== sustained ? "（下一轮生效）" : "")
+                )
               )
             : null;
 
@@ -408,6 +469,9 @@
                 "data-mode": shown,
                 "data-active": mode,
                 "data-pending": pending || "",
+                "data-sustained": sustained ? "on" : "off",
+                "data-sustained-pending": sustainedPending === null ? "" : String(sustainedPending),
+                "data-sustained-display": (sustainedPending === null ? sustained : sustainedPending) ? "on" : "off",
                 "data-persist": persistMode,
                 disabled: busy,
                 title: title,

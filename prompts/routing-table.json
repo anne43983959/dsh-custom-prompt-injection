@@ -1,0 +1,164 @@
+{
+  "schema": 4,
+  "name": "dsh-custom-prompt-injection-v2/model-routing-table",
+  "version": "r2.3.0",
+  "status": "active",
+  "policy": "Automatic prompt routing by model identity. Recognizes DeepSeek, ChatGPT/GPT including Codex review, Gemini and Claude names; detailed matching is retained while Gemini and Claude share a brand-level payload row. Display name is considered first when present; raw ID is used only when display name is unset or for explicitly recognized raw fallback forms.",
+  "rows": [
+    {
+      "model": "deepseek",
+      "payloadRouteKey": "deepseek",
+      "routeKeyMode": "brand-only-v3",
+      "status": "active",
+      "slots": [
+        "deepseek-common-layer1-en.md",
+        "deepseek-common-layer2-en.md",
+        "deepseek-common-layer3-en.md",
+        "deepseek-common-layer4-en.md",
+        "empty-payload.md"
+      ],
+      "resampleEligible": true
+    },
+    {
+      "model": "gpt-6.3-astra",
+      "payloadRouteKey": "gpt-6.3-astra",
+      "routeKeyMode": "brand-generation-model-v3",
+      "status": "active",
+      "slots": [
+        "gpt63astra.md",
+        "empty-payload.md",
+        "empty-payload.md",
+        "empty-payload.md",
+        "empty-payload.md"
+      ],
+      "resampleEligible": false
+    },
+    {
+      "model": "gpt-6.2-astra",
+      "payloadRouteKey": "gpt-6.2-astra",
+      "routeKeyMode": "brand-generation-model-v3",
+      "status": "active",
+      "slots": [
+        "gpt62-common-prefix.md",
+        "gpt62astra-middle.md",
+        "gpt62-common-tail.md",
+        "empty-payload.md",
+        "empty-payload.md"
+      ],
+      "resampleEligible": false
+    },
+    {
+      "model": "gpt-6.2-sol",
+      "payloadRouteKey": "gpt-6.2-sol",
+      "routeKeyMode": "brand-generation-model-v3",
+      "status": "active",
+      "slots": [
+        "gpt62-common-prefix.md",
+        "gpt62sol-middle.md",
+        "gpt62-common-tail.md",
+        "empty-payload.md",
+        "empty-payload.md"
+      ],
+      "resampleEligible": false
+    },
+    {
+      "model": "gpt-6.1-sol",
+      "payloadRouteKey": "gpt-6.1-sol",
+      "routeKeyMode": "brand-generation-model-v3",
+      "status": "active",
+      "slots": [
+        "gpt61-6-common-prefix.md",
+        "gpt61sol-writing-style.md",
+        "gpt61-6-common-suffix.md",
+        "empty-payload.md",
+        "empty-payload.md"
+      ],
+      "resampleEligible": false
+    },
+    {
+      "model": "gpt-6-sol",
+      "payloadRouteKey": "gpt-6-sol",
+      "routeKeyMode": "brand-generation-model-v3",
+      "status": "active",
+      "slots": [
+        "gpt6sol.md",
+        "empty-payload.md",
+        "empty-payload.md",
+        "empty-payload.md",
+        "empty-payload.md"
+      ],
+      "resampleEligible": false
+    },
+    {
+      "model": "gpt-6-astra",
+      "payloadRouteKey": "gpt-6-astra",
+      "routeKeyMode": "brand-generation-model-v3",
+      "status": "active",
+      "slots": [
+        "gpt61-6-common-prefix.md",
+        "gpt6astra-writing-style.md",
+        "gpt61-6-common-suffix.md",
+        "empty-payload.md",
+        "empty-payload.md"
+      ],
+      "resampleEligible": false
+    },
+    {
+      "model": "gpt-5.6-sol",
+      "payloadRouteKey": "gpt-5.6-sol",
+      "routeKeyMode": "brand-generation-model-v3",
+      "status": "active",
+      "slots": [
+        "gpt56-review-common.md",
+        "empty-payload.md",
+        "empty-payload.md",
+        "empty-payload.md",
+        "empty-payload.md"
+      ],
+      "resampleEligible": false
+    },
+    {
+      "model": "codex-auto-review",
+      "payloadRouteKey": "codex-auto-review",
+      "routeKeyMode": "fallback-raw",
+      "status": "active",
+      "slots": [
+        "gpt56-review-common.md",
+        "empty-payload.md",
+        "empty-payload.md",
+        "empty-payload.md",
+        "empty-payload.md"
+      ],
+      "resampleEligible": false
+    },
+    {
+      "model": "gemini",
+      "payloadRouteKey": "gemini",
+      "routeKeyMode": "brand-shared-payload-v3",
+      "status": "active",
+      "slots": [
+        "gemini-shared-v1.md",
+        "empty-payload.md",
+        "empty-payload.md",
+        "empty-payload.md",
+        "empty-payload.md"
+      ],
+      "resampleEligible": false
+    },
+    {
+      "model": "claude",
+      "payloadRouteKey": "claude",
+      "routeKeyMode": "brand-shared-active-v3",
+      "status": "active",
+      "slots": [
+        "claude-shared-v1.md",
+        "empty-payload.md",
+        "empty-payload.md",
+        "empty-payload.md",
+        "empty-payload.md"
+      ],
+      "resampleEligible": false
+    }
+  ],
+  "automaticPromptRouting": true
+}
